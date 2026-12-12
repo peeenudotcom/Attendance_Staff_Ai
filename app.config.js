@@ -5,10 +5,20 @@
 const fs = require('fs');
 
 module.exports = ({ config }) => {
+  const variant = process.env.APP_VARIANT || 'production';
+  if (!['production', 'haazri-test'].includes(variant)) {
+    throw new Error(`Unknown APP_VARIANT: ${variant}`);
+  }
+  const isTest = variant === 'haazri-test';
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON
     || (fs.existsSync('./google-services.json') ? './google-services.json' : undefined);
   return {
     ...config,
+    ...(isTest ? { name: 'Haazri Test' } : {}),
+    ios: {
+      ...config.ios,
+      ...(isTest ? { bundleIdentifier: 'com.tarahut.attendance.test' } : {}),
+    },
     android: { ...config.android, ...(googleServicesFile ? { googleServicesFile } : {}) },
   };
 };
