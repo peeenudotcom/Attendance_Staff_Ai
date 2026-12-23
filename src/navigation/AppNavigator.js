@@ -86,7 +86,7 @@ function TabBar({ state, navigation }) {
       <View style={tab.shadow}>
         {Platform.OS === 'ios'
           ? <BlurView intensity={45} tint="light" style={tab.bar}>{items}</BlurView>
-          : <View style={[tab.bar, { backgroundColor: 'rgba(255,255,255,0.94)' }]}>{items}</View>}
+          : <View style={[tab.bar, { backgroundColor: T.tabBarSolid }]}>{items}</View>}
       </View>
     </View>
   );
@@ -154,10 +154,10 @@ export default function AppNavigator() {
 
 const tab = StyleSheet.create({
   float: { position: 'absolute', left: 14, right: 14 },
-  shadow: { borderRadius: 34, shadowColor: '#0E1A33', shadowOpacity: 0.16, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 10, backgroundColor: 'transparent' },
-  bar: { flexDirection: 'row', borderRadius: 34, overflow: 'hidden', padding: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)', backgroundColor: 'rgba(255,255,255,0.55)' },
+  shadow: { borderRadius: 34, shadowColor: T.shadowInk, shadowOpacity: 0.16, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 10, backgroundColor: 'transparent' },
+  bar: { flexDirection: 'row', borderRadius: 34, overflow: 'hidden', padding: 6, borderWidth: 1, borderColor: T.tabBorder, backgroundColor: T.tabBar },
   item: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 28 },
-  itemOn: { backgroundColor: 'rgba(255,255,255,0.9)', borderWidth: 1, borderColor: 'rgba(255,255,255,1)' },
+  itemOn: { backgroundColor: T.tabOn, borderWidth: 1, borderColor: T.tabBorder },
   iconWrap: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 11, color: T.textMuted, marginTop: 2 },
   labelOn: { color: T.navyDeep, fontWeight: '700' },

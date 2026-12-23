@@ -12,6 +12,15 @@ const RESEND_WAIT = 30; // seconds before "Resend code" can be tapped again
 // fetch fails with a TypeError when there is no connection; a captive Wi-Fi page returns HTML, not our JSON.
 const isNetwork = (e) => e instanceof TypeError || /network|non-JSON|timed? ?out|failed to fetch/i.test(e?.message || '');
 
+/** The Haazri mark: a big tick in a gold tile ("present"). */
+function TickLogo() {
+  return (
+    <View style={s.logo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Icon name="check" size={40} color={T.onYellow} />
+    </View>
+  );
+}
+
 /** English | ਪੰਜਾਬੀ | हिंदी on the navy header; the chosen one is yellow. */
 function LanguagePills() {
   const { lang, setLang, t } = useLang();
@@ -97,7 +106,7 @@ export default function LoginScreen({ navigation }) {
   const changeNumber = () => { setStep('phone'); setOtp(''); setError(null); setNotice(''); };
 
   const header = (
-    <AppHeader title={t('login.welcome')} subtitle={t('login.subtitle')}>
+    <AppHeader title={t('login.welcome')} subtitle={t('login.subtitle')} right={<TickLogo />}>
       <LanguagePills />
     </AppHeader>
   );
@@ -209,6 +218,7 @@ function ErrorBox({ error }) {
 }
 
 const s = StyleSheet.create({
+  logo: { width: 68, height: 68, borderRadius: 22, backgroundColor: T.yellow, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: T.white, ...T.shadow },
   langRow: { flexDirection: 'row', gap: 10 },
   langPill: { flex: 1, alignItems: 'center', paddingVertical: 11, paddingHorizontal: 8, borderRadius: 24, borderWidth: 1, borderColor: T.onNavyLine, backgroundColor: T.onNavyGlass },
   langPillOn: { backgroundColor: T.yellow, borderColor: T.yellow },

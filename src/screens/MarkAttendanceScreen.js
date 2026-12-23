@@ -341,10 +341,10 @@ const s = StyleSheet.create({
   frame: { borderRadius: T.radiusLg, overflow: 'hidden', backgroundColor: T.navyDeep },
   guideWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   oval: { width: '58%', aspectRatio: 0.78, borderRadius: 999, borderWidth: 3, borderStyle: 'dashed' },
-  guideBadge: { position: 'absolute', bottom: 14, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: 'rgba(14,26,51,0.7)', maxWidth: '90%' },
+  guideBadge: { position: 'absolute', bottom: 14, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: T.scrim, maxWidth: '90%' },
   scanBox: { width: '62%', aspectRatio: 1, borderRadius: 24, borderWidth: 3, borderColor: T.yellow },
   guideText: { fontSize: 13, fontWeight: '600', color: '#fff', textAlign: 'center' },
-  retake: { position: 'absolute', top: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(14,26,51,0.75)', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 22 },
+  retake: { position: 'absolute', top: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: T.scrim, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 22 },
   retakeText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 
   shutterWrap: { alignItems: 'center', marginTop: 12 },

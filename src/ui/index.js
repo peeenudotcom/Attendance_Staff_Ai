@@ -363,7 +363,7 @@ const s = StyleSheet.create({
   subtitle: { color: T.onNavyMuted, fontSize: 15, marginTop: 4 },
   sheet: { flex: 1, backgroundColor: T.bg, borderTopLeftRadius: T.sheetRadius, borderTopRightRadius: T.sheetRadius, marginTop: -18, overflow: 'hidden', borderWidth: 1, borderBottomWidth: 0, borderColor: T.glassBorder },
 
-  segWrap: { flexDirection: 'row', alignSelf: 'flex-start', borderRadius: 14, backgroundColor: 'rgba(14,26,51,0.06)', padding: 3 },
+  segWrap: { flexDirection: 'row', alignSelf: 'flex-start', borderRadius: 14, backgroundColor: T.tint, padding: 3 },
   segItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, paddingHorizontal: 16, borderRadius: 10 },
   segOn: { backgroundColor: T.white, ...T.shadow },
   segText: { color: T.onNavyMuted, fontSize: 15, fontWeight: '600' },
