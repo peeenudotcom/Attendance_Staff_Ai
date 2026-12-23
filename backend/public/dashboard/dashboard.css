@@ -192,3 +192,14 @@ td.neg { color: var(--red); }
 .pick { display: flex; gap: 8px; align-items: flex-start; padding: 5px 0; cursor: pointer; font-size: 14px; }
 .pick input { margin-top: 3px; accent-color: var(--maroon); }
 .pick small { display: block; color: var(--muted); font-size: 12px; }
+.big-code { font-size: 44px; font-weight: 800; letter-spacing: 12px; text-align: center; margin: 12px 0; }
+.staff-photo { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; margin: 6px 0 10px; }
+details.mgr-box summary { cursor: pointer; margin: 2px 0 8px; }
+.hint.warn { color: var(--amber); font-weight: 600; }
+.ann { padding: 14px 16px; margin-bottom: 10px; }
+.ann-body { white-space: pre-line; margin: 6px 0; font-size: 15px; }
+.hint.ok { color: var(--teal); }
+textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.brand-preview { display: flex; align-items: center; gap: 16px; padding: 12px; border: 1px dashed var(--line); border-radius: 10px; margin: 8px 0; }
+.brand-preview img { max-height: 44px; max-width: 160px; }
+.btn { color: var(--on-accent, var(--cream)); }
