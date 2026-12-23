@@ -27,7 +27,9 @@ See who is in, late or absent today with selfies, approve leave and corrections,
 PRIVATE BY DESIGN
 Location is read only when you check in or out, never in the background. Selfies are shown only to your company's admins. No ads, no tracking. You can delete your account from the app at any time.
 
-Haazri works for any business. Set up your company free at haazri.tarahutaibuilds.com/start, then add your staff. Staff sign in with their phone number and a code sent to their email.`;
+Haazri works for any business. Set up your company free at haazri.tarahutaibuilds.com/start, then add your staff. Staff sign in with their phone number and a code sent to their email.
+
+The name comes from haazri (also written hazri or hajri), the Hindi and Punjabi word for attendance. You may also see us as Tara Hut Haazri.`;
 
 const reviewNotes = `Sign-in is by phone number and a one-time code. Enter 9000000001, tap Continue, enter the code given in the sign-in details and tap Verify (no email is sent for this demo account). It belongs to a demo company with no location lock, so check-in works anywhere: tap Check In, allow camera and location, take a selfie.
 
@@ -45,7 +47,9 @@ module.exports = {
         title: 'TARAhut Haazri',
         subtitle: 'Selfie attendance for teams',
         description,
-        keywords: ['attendance', 'staff', 'selfie', 'check in', 'leave', 'payroll', 'salary', 'employee', 'HR', 'team', 'shift', 'haazri'],
+        // 100 characters at most. Words already in the title and subtitle (TARAhut, Haazri, selfie, attendance, teams)
+        // are searched anyway, so this adds the split name (tara, hut) and other spellings of haazri.
+        keywords: ['tara', 'hut', 'hazri', 'hajri', 'haziri', 'hajiri', 'staff', 'check in', 'leave', 'payroll', 'salary', 'employee', 'hr', 'shift', 'clock in'],
         promoText: 'Selfie and location check-in, leave, corrections and reminders for your whole team.',
         supportUrl: 'https://haazri.tarahutaibuilds.com/support',
         marketingUrl: 'https://tarahutaibuilds.com',
