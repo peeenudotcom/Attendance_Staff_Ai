@@ -39,6 +39,7 @@ export function staffFields(b, { partial = false } = {}) {
   }
   if (has('role')) out.role = b.role === 'admin' ? 'admin' : 'staff';
   if (has('shiftId')) out.shift_id = b.shiftId ? String(b.shiftId) : null;
+  if (has('branchId')) out.branch_id = b.branchId ? String(b.branchId) : null;
   if (has('locationFree')) out.location_free = b.locationFree === true || b.locationFree === 'true' || b.locationFree === 'on';
   return out;
 }
@@ -59,6 +60,7 @@ export function adminView(s) {
     locationFree: !!s.location_free,
     faceSavedAt: s.face_ref ? s.face_ref_at ?? null : null,
     shiftId: s.shift_id ?? null,
+    branchId: s.branch_id ?? null,
     lastLoginAt: s.last_login_at,
     deletedAt: s.deletion_requested_at ?? null,
     leftOn: s.left_on ?? null,

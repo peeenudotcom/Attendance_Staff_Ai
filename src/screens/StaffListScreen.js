@@ -3,8 +3,8 @@ import { View, Text, TextInput, StyleSheet, Switch, Alert, TouchableOpacity } fr
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import '../i18n/strings/staff';
-import { staffAPI } from '../services/api';
-import { Screen, AppHeader, Avatar, Chip, Button, ListRow, Empty, Loading, Icon, T } from '../ui';
+import { staffAPI, branchesAPI } from '../services/api';
+import { Screen, AppHeader, Avatar, Chip, Button, ListRow, Empty, Loading, Icon, BranchPicker, T } from '../ui';
 
 // Admins: the company's staff. Tap someone to see or change their details; "+ Add" for a new person.
 export default function StaffListScreen({ navigation, route }) {
@@ -14,10 +14,13 @@ export default function StaffListScreen({ navigation, route }) {
   const [list, setList] = useState(null);
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [branches, setBranches] = useState([]);
+  const [branch, setBranch] = useState(''); // '' = everyone, 'none' = no branch
 
   const load = useCallback(async () => {
     try {
       setList((await staffAPI.list(showOff)).staff || []);
+      branchesAPI.list().then((r) => setBranches(r.branches || [])).catch(() => {});
     } catch (e) {
       Alert.alert(t('staff.couldNotLoadStaff'), e.message);
       setList((l) => l || []);
@@ -30,13 +33,17 @@ export default function StaffListScreen({ navigation, route }) {
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!list || !q) return list;
+    const known = branches.some((b) => b.id === branch);
+    const inBranch = (s) => !branch || (branch === 'none' ? !s.branchId : !known || s.branchId === branch);
+    const mine = list && list.filter(inBranch);
+    if (!mine || !q) return mine;
     const digits = q.replace(/\D/g, '');
-    return list.filter((s) => (s.name || '').toLowerCase().includes(q)
+    return mine.filter((s) => (s.name || '').toLowerCase().includes(q)
       || (s.designation || '').toLowerCase().includes(q)
       || (s.department || '').toLowerCase().includes(q)
       || (digits.length > 0 && (s.phone || '').replace(/\D/g, '').includes(digits)));
-  }, [list, query]);
+  }, [list, query, branch, branches]);
+  const branchName = (id) => branches.find((b) => b.id === id)?.name;
 
   const header = (
     <AppHeader
@@ -45,7 +52,7 @@ export default function StaffListScreen({ navigation, route }) {
       avatarName={user?.name || ''}
       onAvatarPress={() => navigation.navigate('Profile')}
       onBack={route?.name === 'StaffList' ? () => navigation.goBack() : undefined}
-      right={<Button title={t('common.add')} icon="plus" variant="accent" small onPress={() => navigation.navigate('AddStaff')} />}
+      right={<Button title={t('common.add')} icon="plus" variant="accent" small onPress={() => navigation.navigate('AddStaff', { branches, branchId: branch && branch !== 'none' ? branch : null })} />}
     >
       <View style={st.search}>
         <Icon name="search" size={19} color={T.onNavyMuted} />
@@ -69,18 +76,19 @@ export default function StaffListScreen({ navigation, route }) {
 
   return (
     <Screen header={header} refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }}>
+      <BranchPicker branches={branches} value={branch} onChange={setBranch} style={{ marginBottom: 12 }} />
       {!shown ? <Loading /> : shown.length === 0 ? (
-        <Empty>{query.trim() ? t('staff.noMatch', { q: query.trim() }) : t('staff.noStaff')}</Empty>
+        <Empty>{query.trim() ? t('staff.noMatch', { q: query.trim() }) : branch && list?.length ? t('staff.noOneInBranch') : t('staff.noStaff')}</Empty>
       ) : shown.map((s) => (
         <View key={s.id} style={{ opacity: s.active ? 1 : 0.6 }}>
           <ListRow
             left={<Avatar name={s.name || ''} size={40} />}
             title={s.name}
-            subtitle={[s.designation, s.department].filter(Boolean).join(' · ') || s.phone}
+            subtitle={[s.designation, s.department, branch ? null : branchName(s.branchId)].filter(Boolean).join(' · ') || s.phone}
             right={!s.active
               ? <Chip label={t('staff.off')} tone="red" />
               : <Chip label={s.role === 'admin' ? t('common.admin') : t('common.staff')} tone={s.role === 'admin' ? 'yellow' : 'grey'} />}
-            onPress={() => navigation.navigate('AddStaff', { staff: s })}
+            onPress={() => navigation.navigate('AddStaff', { staff: s, branches })}
           />
         </View>
       ))}

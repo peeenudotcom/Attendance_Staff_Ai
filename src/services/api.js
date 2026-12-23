@@ -90,12 +90,16 @@ export const holidaysAPI = {
 };
 
 export const reportsAPI = {
-  day: (date) => request(`/reports/day${date ? `?date=${date}` : ''}`),
+  day: (date, branch) => request(`/reports/day?${[date && `date=${date}`, branch && `branch=${branch}`].filter(Boolean).join('&')}`),
 };
 
 export const pushAPI = {
   register: (token, platform) => request('/push/register', { method: 'POST', body: JSON.stringify({ token, platform }) }),
   unregister: (token) => request('/push/unregister', { method: 'POST', body: JSON.stringify({ token }) }),
+};
+
+export const branchesAPI = {
+  list: () => request('/branches'),
 };
 
 export const companyAPI = {

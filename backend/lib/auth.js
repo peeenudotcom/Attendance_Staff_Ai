@@ -45,6 +45,11 @@ export async function currentStaff(req) {
     const { data: shift } = await db().from('shifts').select('*').eq('id', data.shift_id).eq('org_id', data.org_id).maybeSingle();
     data.shift = shift ?? null;
   }
+  data.branch = null;
+  if (data.branch_id) {
+    const { data: branch } = await db().from('branches').select('*').eq('id', data.branch_id).eq('org_id', data.org_id).maybeSingle();
+    data.branch = branch ?? null;
+  }
   return data;
 }
 
@@ -59,6 +64,7 @@ export function publicUser(s) {
     department: s.department,
     designation: s.designation,
     ...(s.org ? { company: { id: s.org.id, name: s.org.name, logoUrl: s.org.logo_url } } : {}),
+    ...(s.branch ? { branch: { id: s.branch.id, name: s.branch.name } } : {}),
     ...(s.is_platform_admin ? { platformAdmin: true } : {}),
   };
 }

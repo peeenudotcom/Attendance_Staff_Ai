@@ -49,7 +49,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
 .view-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
 .view-head h2 { font-size: 20px; margin: 0; }
 .view-head .spacer { min-width: 8px; }
-.view-head input[type=date], .view-head input[type=month] { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.view-head input[type=date], .view-head input[type=month], .view-head select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 
 /* Summary chips */
 .chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 18px; }

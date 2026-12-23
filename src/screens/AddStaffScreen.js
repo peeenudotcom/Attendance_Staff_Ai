@@ -3,9 +3,9 @@ import { View, Text, StyleSheet, Switch, Alert } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { useLang, fmtDayYear } from '../i18n';
 import '../i18n/strings/staff';
-import { staffAPI, companyAPI } from '../services/api';
+import { staffAPI, companyAPI, branchesAPI } from '../services/api';
 import {
-  Screen, AppHeader, Field, ChoiceRow, Button, SectionTitle, Subtle, Divider, Card, T,
+  Screen, AppHeader, Field, ChoiceRow, Button, SectionTitle, Subtle, Divider, Card, BranchPicker, T,
 } from '../ui';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -21,6 +21,7 @@ const formOf = (p) => ({
   salary: p?.salary == null ? '' : String(p.salary),
   role: p?.role === 'admin' ? 'admin' : 'staff',
   locationFree: !!p?.locationFree,
+  branchId: p?.branchId || '',
 });
 
 // Admins: add a new person (no params) or see and change someone (params.staff).
@@ -29,11 +30,14 @@ export default function AddStaffScreen({ navigation, route }) {
   const { t } = useLang();
   const [person, setPerson] = useState(route?.params?.staff || null);
   const editing = !!person;
-  const [f, setF] = useState(() => formOf(route?.params?.staff));
+  const [f, setF] = useState(() => ({ ...formOf(route?.params?.staff), ...(route?.params?.staff ? {} : { branchId: route?.params?.branchId || '' }) }));
+  const [branches, setBranches] = useState(route?.params?.branches || []);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(null); // 'active' | 'invite' | 'face'
   const [faceMatch, setFaceMatch] = useState(false);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
+
+  useEffect(() => { branchesAPI.list().then((r) => setBranches(r.branches || [])).catch(() => {}); }, []);
 
   useEffect(() => {
     if (!editing) return;
@@ -59,6 +63,7 @@ export default function AddStaffScreen({ navigation, route }) {
       salaryType: f.salaryType || null,
       salary: f.salary.trim() ? Number(f.salary.trim()) : null,
       role: f.role,
+      ...(f.branchId ? { branchId: f.branchId } : {}),
     };
 
     setSaving(true);
@@ -80,6 +85,7 @@ export default function AddStaffScreen({ navigation, route }) {
         if (after[k] === before[k]) continue;
         if (k === 'salary') changed.salary = data.salary;
         else if (k === 'salaryType') changed.salaryType = data.salaryType;
+        else if (k === 'branchId') changed.branchId = f.branchId || null;
         else changed[k] = after[k];
       }
       if (Object.keys(changed).length) await staffAPI.update(person.id, changed);
@@ -173,6 +179,13 @@ export default function AddStaffScreen({ navigation, route }) {
         onChange={locked ? () => {} : set('role')}
       />
       <Subtle style={{ marginTop: 8 }}>{t('staff.adminNote')}</Subtle>
+
+      {branches.length ? (
+        <>
+          <Text style={[st.label, { marginTop: 20 }]}>{t('common.branch')}</Text>
+          <BranchPicker branches={branches} all={false} value={f.branchId} onChange={locked ? () => {} : set('branchId')} />
+        </>
+      ) : null}
 
       {editing ? (
         <View style={st.switchRow}>
