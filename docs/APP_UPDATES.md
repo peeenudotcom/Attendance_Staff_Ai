@@ -29,8 +29,8 @@ eas update --channel production --message "Fix: <what was fixed>"
 
 ## Runtime version
 
-`runtimeVersion` follows the app `version` in `app.json` (now 1.0.1). An update only reaches builds with the same
-version. After changing anything native (see the table), raise `version` (for example to 1.0.2) and make new store
+`runtimeVersion` follows the app `version` in `app.json` (now 1.0.2). An update only reaches builds with the same
+version. After changing anything native (see the table), raise `version` (for example to 1.0.3) and make new store
 builds; updates published after that go to the new builds only.
 
 ## Store rules
