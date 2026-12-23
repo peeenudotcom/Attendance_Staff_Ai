@@ -29,7 +29,12 @@ Short version (Google Play "Release notes", App Store "What's New in This Versio
      Production → Create new release → upload the `.aab` → paste the notes above → Review release → Start rollout.
    - iOS: `eas build -p ios --profile production`, then `eas submit -p ios --latest`. Then in App Store Connect →
      Haazri → + Version → 1.0.2 → pick the build → paste the notes → Add for Review.
-4. New screenshots (beige look). Ask Claude to make them; they go in `screenshots/` (Play) and `ios-screenshots-6.3/` (App Store).
+4. New screenshots (beige look) are ready in `assets/store/`: `screenshots/` (Play, 1080×1920), `ios-screenshots-6.3/`
+   (App Store 6.3-inch, 1206×2622) and `ios-screenshots/` (App Store 6.9-inch, 1290×2796), 8 each.
+   - Play Console → Haazri → Grow users → Store presence → Main store listing → Phone screenshots: delete the old
+     ones, upload the 8 from `screenshots/`, Save.
+   - App Store Connect → Haazri → the 1.0.2 version → Previews and Screenshots → iPhone 6.9" and 6.3": delete the old
+     ones, drag in the 8 new ones, Save. (Screenshots can only be changed on a version that is not yet in review.)
 5. Update the `/android` link in `backend/vercel.json` to the new preview APK (ask Claude).
 
 ## Test checklist (on the test APK)

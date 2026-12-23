@@ -50,7 +50,7 @@ store the file in a password manager, not in git.
 | Short description | Selfie and location attendance, leave and reminders for your team | 80 (65 used) |
 | App icon | `assets/store/play-icon-512.png` (512 × 512, 32-bit PNG) | |
 | Feature graphic | `assets/store/play-feature-graphic.png` (1024 × 500) | |
-| Phone screenshots | `assets/store/screenshots/01…07` (1080 × 1920, demo company, fictional names) | 2–8 |
+| Phone screenshots | `assets/store/screenshots/01…08` (1080 × 1920, beige look, demo company, fictional names) | 2–8 |
 | App category | **Business** | |
 | Tags | Attendance, Business, Productivity | |
 | Email | support@tarahutaibuilds.com | |
