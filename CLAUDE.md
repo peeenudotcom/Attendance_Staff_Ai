@@ -1,8 +1,9 @@
 # TARAhut Haazri: handover for Claude
 
 Staff attendance app sold to companies (B2B). Owner: Parveen Sukhija. Legal entity **SUKHIJA TECHNO AID**, brand
-**TARAhut AI Builds** (tarahutaibuilds.com). Status on 20 Oct 2026: iOS 1.0 (build 15) and Android 1.0 (version code 7,
-production track, India) are both submitted for store review. Pilot companies: TARAhutAIBuilds
+**TARAhut AI Builds** (tarahutaibuilds.com). Status on 23 Dec 2026: version 1.0.1 (new design, three languages, all salary
+extras, face match, Expo Updates) is in store review: iOS build 19 (App Store Connect) and Android version code 9
+(Production track), both built from main `ce6e7bf`. Earlier 1.0 (iOS 15, Android 7) is live. Pilot companies: TARAhutAIBuilds
 (own staff) and My Visa Guide (admin Rohit Sethi).
 
 ## What is where
@@ -76,7 +77,12 @@ Hosting and accounts (IDs are not secrets):
 - Instant JS fix to store apps (only for builds that include expo-updates): `eas update --channel production --message "..."`.
 - Push App Store text: `REVIEW_CODE=xxxx eas metadata:push`.
 
-## Open items (as of 20 Oct 2026)
+## Open items (as of 23 Dec 2026)
+0. Watch the 1.0.1 reviews (Apple and Google). After approval the owner deletes the TestFlight "Haazri Test" app.
+   Haazri Test builds 18-20 (separate Expo project `haazri-test`, beige design, branches/kiosk/test mode) were made
+   by Codex from code that was never pushed and is lost; only `build 20.ipa` survives on the owner's backup drive. Their
+   server routes (`/api/test-environment`, `/test-onboarding/*`, `/test-workforce/*`) were never deployed. Rebuild any
+   of it as new work on a branch. Android auto-submit has no Play service account: upload the .aab in Play Console.
 1. Watch both store reviews; answer reviewer messages; keep demo accounts unchanged.
 2. Main now has instant updates (Expo Updates). The next store builds (1.0.1) should be made from main so they can
    receive instant fixes; raise `version` in app.json for that release. `/android` (redirect in backend/vercel.json)
