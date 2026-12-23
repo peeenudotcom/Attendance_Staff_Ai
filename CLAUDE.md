@@ -16,6 +16,7 @@ production track, India) are both submitted for store review. Pilot companies: T
 | Database | Supabase project `oilkvoexlvhkjthpvgfr`, migrations `backend/supabase/migrations/001…016` | Apply new migrations in order; all 16 applied |
 | Store material | `docs/PLAY_STORE_LISTING.md`, `docs/APP_STORE_*.md`, `store.config.js` (App Store listing as code), `assets/store/` | Screenshots: `screenshots/` (Play 1080x1920), `ios-screenshots-6.3/` (App Store 1206x2622) |
 | Instant app updates | Expo Updates, guide in `docs/APP_UPDATES.md` | Only builds made after it was merged have it (store 1.0 builds do NOT) |
+| Haazri Test (iOS only) | `eas.json` profile `haazri-test`, `APP_VARIANT` in `app.config.js` | Same code, name "Haazri Test", bundle `com.tarahut.attendance.test`, App Store Connect id `6825753645`, update channel `haazri-test`. For the owner's testing only; real releases use the `production` profile (the original Haazri) |
 | Config plugins | `plugins/with-adi-registration.js` (Android developer verification token), `plugins/with-android-abis.js` (ARM only) | |
 
 Hosting and accounts (IDs are not secrets):

@@ -376,6 +376,7 @@ test('full flow', async () => {
 
   // ---- dashboard: editing staff ----
   const asha = tables.staff.find((x) => x.phone === '9876543210');
+  asha.created_at = '2026-10-07T00:00:00Z'; // she joined on 7 Oct 2026, whatever day the tests run
   assert.equal((await call('staff/[id]/index', { method: 'PATCH', token, query: { id: asha.id }, body: { email: 'a@gmail.con' } })).status, 400);
   r = await call('staff/[id]/index', { method: 'PATCH', token, query: { id: asha.id }, body: { designation: 'Senior Exec', name: 'Asha R' } });
   assert.equal(r.status, 200); assert.equal(r.json.staff.designation, 'Senior Exec'); assert.equal(r.json.staff.name, 'Asha R');
@@ -727,7 +728,8 @@ test('salary adjustments and closing a month', async () => {
   r = await call('month-close/index', { token, query: { month: '2026-09' } });
   assert.equal(r.json.ended, true); assert.equal(r.json.closed, false);
   assert.deepEqual(r.json.missingCheckOuts.map((x) => [x.name, x.date]), [['Bilal', '2026-09-10']]);
-  assert.equal((await call('month-close/index', { method: 'POST', token, body: { month: '2026-10' } })).status, 400); // not over yet
+  const nextMonth = new Date(Date.now() + 32 * 86_400_000).toISOString().slice(0, 7);
+  assert.equal((await call('month-close/index', { method: 'POST', token, body: { month: nextMonth } })).status, 400); // not over yet
 
   r = await call('month-close/index', { method: 'POST', token, body: { month: '2026-09' } });
   assert.equal(r.status, 200); assert.equal(r.json.payableTotal, 31300);
