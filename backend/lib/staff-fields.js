@@ -37,11 +37,22 @@ export function staffFields(b, { partial = false } = {}) {
     if (salary != null && (!Number.isFinite(salary) || salary < 0)) throw new HttpError(400, 'Enter a valid salary amount');
     out.salary = salary;
   }
-  if (has('role')) out.role = b.role === 'admin' ? 'admin' : 'staff';
+  if (has('role')) out.role = ['admin', 'manager'].includes(b.role) ? b.role : 'staff';
   if (has('shiftId')) out.shift_id = b.shiftId ? String(b.shiftId) : null;
   if (has('branchId')) out.branch_id = b.branchId ? String(b.branchId) : null;
   if (has('locationFree')) out.location_free = b.locationFree === true || b.locationFree === 'true' || b.locationFree === 'on';
   return out;
+}
+
+/** Staff as a branch manager sees them: no pay. */
+export function managerView(s) {
+  const { salaryType, salary, ...rest } = adminView(s);
+  return rest;
+}
+
+/** A manager runs one branch: refuses role 'manager' without a branch (row = the person after the change). */
+export function assertManagerHasBranch(row) {
+  if (row.role === 'manager' && !row.branch_id) throw new HttpError(400, 'Choose the branch this manager runs');
 }
 
 /** Staff as admins see them (adds status and pay fields to the public user). */

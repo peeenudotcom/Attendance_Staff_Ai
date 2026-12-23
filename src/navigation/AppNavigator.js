@@ -92,7 +92,7 @@ function TabBar({ state, navigation }) {
 
 function Tabs() {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = ['admin', 'manager'].includes(user?.role); // admins and branch managers get the team screens
   return (
     <Tab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tab.Screen name="Register" component={RegisterScreen} />
@@ -105,7 +105,7 @@ function Tabs() {
 
 export default function AppNavigator() {
   const { user, isLoading } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = ['admin', 'manager'].includes(user?.role); // admins and branch managers get the team screens
 
   // Once signed in: link this phone for push messages, and open the right screen when a notification is tapped.
   useEffect(() => {

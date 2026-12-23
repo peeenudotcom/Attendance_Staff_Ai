@@ -19,7 +19,7 @@ const formOf = (p) => ({
   department: p?.department || '',
   salaryType: p ? (p.salaryType || '') : 'monthly',
   salary: p?.salary == null ? '' : String(p.salary),
-  role: p?.role === 'admin' ? 'admin' : 'staff',
+  role: ['admin', 'manager'].includes(p?.role) ? p.role : 'staff',
   locationFree: !!p?.locationFree,
   branchId: p?.branchId || '',
 });
@@ -37,7 +37,7 @@ export default function AddStaffScreen({ navigation, route }) {
   const [faceMatch, setFaceMatch] = useState(false);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
 
-  useEffect(() => { branchesAPI.list().then((r) => setBranches(r.branches || [])).catch(() => {}); }, []);
+  useEffect(() => { if (user?.role !== 'admin') return; branchesAPI.list().then((r) => setBranches(r.branches || [])).catch(() => {}); }, []);
 
   useEffect(() => {
     if (!editing) return;
@@ -45,7 +45,9 @@ export default function AddStaffScreen({ navigation, route }) {
   }, [editing]);
 
   const isMe = editing && person.id === user?.id;
-  const locked = editing && !!person.deletedAt; // deleted their account: the server refuses changes
+  const canEdit = user?.role === 'admin'; // branch managers can look, not change
+  const deleted = editing && !!person.deletedAt; // deleted their account: the server refuses changes
+  const locked = deleted || !canEdit;
 
   const save = async () => {
     const name = f.name.trim();
@@ -148,7 +150,8 @@ export default function AddStaffScreen({ navigation, route }) {
 
   return (
     <Screen keyboard header={<AppHeader title={editing ? person.name : t('staff.addTitle')} subtitle={subtitle} onBack={() => navigation.goBack()} />}>
-      {locked ? <Card tone="red" style={{ marginBottom: 20 }}><Text style={st.note}>{t('staff.deletedNote')}</Text></Card> : null}
+      {deleted ? <Card tone="red" style={{ marginBottom: 20 }}><Text style={st.note}>{t('staff.deletedNote')}</Text></Card> : null}
+      {!canEdit ? <Card tone="yellow" style={{ marginBottom: 20 }}><Text style={st.note}>{t('staff.readOnly')}</Text></Card> : null}
       {editing && !person.active && !locked ? <Card tone="yellow" style={{ marginBottom: 20 }}><Text style={st.note}>{t('staff.switchedOffNote')}</Text></Card> : null}
 
       <SectionTitle style={{ marginBottom: 14 }}>{t('staff.details')}</SectionTitle>
@@ -161,6 +164,7 @@ export default function AddStaffScreen({ navigation, route }) {
       <Field label={t('staff.designation')} placeholder={t('staff.designationPh')} value={f.designation} onChangeText={set('designation')} editable={!locked} />
       <Field label={t('staff.department')} placeholder={t('staff.departmentPh')} value={f.department} onChangeText={set('department')} editable={!locked} />
 
+      {canEdit ? (<>
       <Divider style={{ marginVertical: 18 }} />
       <SectionTitle style={{ marginBottom: 14 }}>{t('staff.pay')}</SectionTitle>
       <Text style={st.label}>{t('staff.payType')}</Text>
@@ -169,16 +173,19 @@ export default function AddStaffScreen({ navigation, route }) {
       <ChoiceRow options={payTypes2} value={f.salaryType} onChange={locked ? () => {} : set('salaryType')} />
       <Field label={t('staff.salary')} placeholder={salaryPh} value={f.salary} onChangeText={(v) => set('salary')(v.replace(/[^\d.]/g, ''))}
         keyboardType="numeric" editable={!locked} style={{ marginTop: 16 }} />
+      </>) : null}
 
       <Divider style={{ marginVertical: 18 }} />
       <SectionTitle style={{ marginBottom: 14 }}>{t('staff.access')}</SectionTitle>
       <Text style={st.label}>{t('staff.role')}</Text>
       <ChoiceRow
-        options={[{ value: 'staff', label: t('common.staff') }, { value: 'admin', label: t('common.admin') }]}
+        options={[{ value: 'staff', label: t('common.staff') },
+          ...(branches.length || f.role === 'manager' ? [{ value: 'manager', label: t('common.manager') }] : []),
+          { value: 'admin', label: t('common.admin') }]}
         value={f.role}
         onChange={locked ? () => {} : set('role')}
       />
-      <Subtle style={{ marginTop: 8 }}>{t('staff.adminNote')}</Subtle>
+      <Subtle style={{ marginTop: 8 }}>{t(f.role === 'manager' ? 'staff.managerNote' : 'staff.adminNote')}</Subtle>
 
       {branches.length ? (
         <>
@@ -228,7 +235,7 @@ export default function AddStaffScreen({ navigation, route }) {
         </>
       ) : null}
 
-      {editing ? <Subtle style={{ marginTop: 18 }}>{t('staff.dashboardNote')}</Subtle> : null}
+      {editing && canEdit ? <Subtle style={{ marginTop: 18 }}>{t('staff.dashboardNote')}</Subtle> : null}
     </Screen>
   );
 }

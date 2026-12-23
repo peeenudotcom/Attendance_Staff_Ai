@@ -1277,3 +1277,67 @@ test('branches: own office for location lock, staff assignment', async () => {
   assert.equal(tables.staff.find((x) => x.id === 'brStaff').branch_id, null);
   assert.equal((await call('auth/profile', { token: staff })).json.branch, undefined);
 });
+
+test('branch managers see and handle only their own branch', async () => {
+  const { issueToken } = await import(`${B}/lib/auth.js`);
+  tables.organizations.push({ id: 'bm', name: 'Manager Co', late_after_minutes: 1439, weekly_off: null, active: true });
+  tables.branches.push({ id: 'bmA', org_id: 'bm', name: 'Amritsar' }, { id: 'bmB', org_id: 'bm', name: 'Bathinda' });
+  const person = (id, role, branch, phone) => ({ id, org_id: 'bm', name: id, phone, email: `${id}@example.com`, role, branch_id: branch, active: true, salary: 20000, salary_type: 'monthly', created_at: '2026-01-01T00:00:00Z' });
+  tables.staff.push(person('bmOwner', 'admin', null, '9844400001'), person('bmMgr', 'staff', 'bmA', '9844400002'),
+    person('bmA1', 'staff', 'bmA', '9844400003'), person('bmB1', 'staff', 'bmB', '9844400004'));
+  const owner = issueToken('bmOwner'); const mgr = issueToken('bmMgr');
+  const a1 = issueToken('bmA1'); const b1 = issueToken('bmB1');
+
+  // making someone a manager needs a branch
+  assert.equal((await call('staff/[id]/index', { method: 'PATCH', token: owner, query: { id: 'bmMgr' }, body: { role: 'manager', branchId: null } })).status, 400);
+  let r = await call('staff/[id]/index', { method: 'PATCH', token: owner, query: { id: 'bmMgr' }, body: { role: 'manager' } });
+  assert.equal(r.status, 200); assert.equal(r.json.staff.role, 'manager');
+
+  // team only, no pay
+  r = await call('staff/index', { token: mgr });
+  assert.deepEqual(r.json.staff.map((s) => s.id).sort(), ['bmA1', 'bmMgr']);
+  assert.equal(r.json.staff[0].salary, undefined);
+  assert.equal((await call('staff/[id]/index', { token: mgr, query: { id: 'bmB1' } })).status, 404);
+  assert.equal((await call('staff/[id]/index', { token: mgr, query: { id: 'bmA1' } })).status, 200);
+  // no staff changes, salary, settings or branches
+  assert.equal((await call('staff/[id]/index', { method: 'PATCH', token: mgr, query: { id: 'bmA1' }, body: { name: 'X' } })).status, 403);
+  assert.equal((await call('staff/index', { method: 'POST', token: mgr, body: { name: 'New', phone: '9844400009', email: 'n@example.com' } })).status, 403);
+  assert.equal((await call('reports/salary', { token: mgr })).status, 403);
+  assert.equal((await call('branches/index', { token: mgr })).status, 403);
+  assert.equal((await call('company', { method: 'PATCH', token: mgr, body: { name: 'Mine' } })).status, 403);
+
+  // today and the monthly sheet: their branch, whatever they ask for
+  r = await call('reports/day', { token: mgr, query: { branch: 'bmB' } });
+  assert.deepEqual(r.json.staff.map((p) => p.id).sort(), ['bmA1', 'bmMgr']); assert.deepEqual(r.json.branches, []);
+  r = await call('reports/month', { token: mgr });
+  assert.deepEqual(r.json.staff.map((p) => p.id).sort(), ['bmA1', 'bmMgr']);
+  assert.equal((await call('staff/[id]/attendance', { token: mgr, query: { id: 'bmB1' } })).status, 404);
+
+  // leave: hears about and decides their branch's requests only, never their own
+  const from = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  const pushes = sentPushes.length;
+  tables.push_tokens.push({ staff_id: 'bmMgr', token: 'ExponentPushToken[bm-mgr]' });
+  await call('leave/index', { method: 'POST', token: a1, body: { from, to: from, type: 'unpaid', reason: 'Wedding' } });
+  await call('leave/index', { method: 'POST', token: b1, body: { from, to: from, type: 'unpaid', reason: 'Trip' } });
+  await call('leave/index', { method: 'POST', token: mgr, body: { from, to: from, type: 'unpaid', reason: 'Mine' } });
+  assert.equal(sentPushes.slice(pushes).filter((p) => p.to === 'ExponentPushToken[bm-mgr]').length, 1); // only bmA1's
+  r = await call('leave/company', { token: mgr });
+  assert.deepEqual(r.json.pending.map((x) => x.reason).sort(), ['Mine', 'Wedding']);
+  const id = (who) => tables.leave_requests.find((x) => x.staff_id === who && x.org_id === 'bm').id;
+  assert.equal((await call('leave/[id]/decide', { method: 'POST', token: mgr, query: { id: id('bmB1') }, body: { approve: true } })).status, 404);
+  assert.equal((await call('leave/[id]/decide', { method: 'POST', token: mgr, query: { id: id('bmMgr') }, body: { approve: true } })).status, 403);
+  assert.equal((await call('leave/[id]/decide', { method: 'POST', token: mgr, query: { id: id('bmA1') }, body: { approve: true } })).status, 200);
+  assert.equal((await call('leave/[id]/decide', { method: 'POST', token: owner, query: { id: id('bmMgr') }, body: { approve: true } })).status, 200);
+
+  // adding attendance: their branch, not themselves
+  const day = new Date(Date.now() - 86_400_000 + 330 * 60_000).toISOString().slice(0, 10);
+  assert.equal((await call('attendance/index', { method: 'POST', token: mgr, body: { staffId: 'bmB1', date: day, checkIn: '09:00' } })).status, 404);
+  assert.equal((await call('attendance/index', { method: 'POST', token: mgr, body: { staffId: 'bmMgr', date: day, checkIn: '09:00' } })).status, 403);
+  assert.equal((await call('attendance/index', { method: 'POST', token: mgr, body: { staffId: 'bmA1', date: day, checkIn: '09:00' } })).status, 200);
+
+  // a manager whose branch is deleted leads nobody; the last admin can't become a manager
+  tables.staff.find((x) => x.id === 'bmMgr').branch_id = null;
+  assert.deepEqual((await call('staff/index', { token: mgr })).json.staff, []);
+  assert.deepEqual((await call('reports/day', { token: mgr })).json.staff, []);
+  assert.equal((await call('staff/[id]/index', { method: 'PATCH', token: owner, query: { id: 'bmOwner' }, body: { role: 'manager', branchId: 'bmA' } })).status, 400);
+});

@@ -65,7 +65,7 @@ export function useLeaveForm() {
   const { t } = useLang();
   const tRef = useRef(t);
   tRef.current = t;
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = ['admin', 'manager'].includes(user?.role); // admin or branch manager
   const tomorrow = addDays(istToday(), 1);
 
   const [mine, setMine] = useState([]);

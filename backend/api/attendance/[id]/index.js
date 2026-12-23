@@ -3,10 +3,13 @@ import { route, body, HttpError } from '../../../lib/http.js';
 import { fmtTime } from '../../../lib/attendance.js';
 import { dayTimes, memberWithShift, noteText } from '../../../lib/admin-attendance.js';
 import { assertMonthsOpen } from '../../../lib/month-close.js';
+import { assertInTeam } from '../../../lib/team.js';
 
-async function findRecord(id, orgId) {
+async function findRecord(id, me) {
+  const orgId = me.org_id;
   const r = must(await db().from('attendance').select('*').eq('id', id).eq('org_id', orgId).maybeSingle());
   if (!r) throw new HttpError(404, 'Attendance record not found');
+  await assertInTeam(me, r.staff_id, { notSelf: true });
   await assertMonthsOpen(orgId, [r.date]);
   return r;
 }
@@ -15,7 +18,7 @@ export default route({
   // PATCH /api/attendance/:id { checkIn?: "HH:MM", checkOut?: "HH:MM" | "" (clear), note? } (Bearer, admin)
   // -> fills in a missed check-out or corrects the times; hours and late/on-time are worked out again.
   async PATCH(req, { staff: admin }) {
-    const r = await findRecord(req.query.id, admin.org_id);
+    const r = await findRecord(req.query.id, admin);
     const b = body(req);
     if (b.checkIn === undefined && b.checkOut === undefined && b.note === undefined) throw new HttpError(400, 'Nothing to update');
     const patch = {};
@@ -38,8 +41,8 @@ export default route({
 
   // DELETE /api/attendance/:id (Bearer, admin) -> removes a day recorded by mistake (it shows as absent again)
   async DELETE(req, { staff: admin }) {
-    const r = await findRecord(req.query.id, admin.org_id);
+    const r = await findRecord(req.query.id, admin);
     must(await db().from('attendance').delete().eq('id', r.id));
     return { ok: true };
   },
-}, { admin: true });
+}, { team: true }); // admins, or branch managers for their own branch

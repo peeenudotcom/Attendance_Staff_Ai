@@ -61,7 +61,7 @@ const CHIP = {
 export default function RegisterScreen({ navigation, route }) {
   const { t } = useLang();
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = ['admin', 'manager'].includes(user?.role); // admin or branch manager
   const asStack = route?.params?.mode === 'team';
   const today = istToday();
 
@@ -513,6 +513,7 @@ function TeamDay({ t, date, data, error, onRetry, reqCount, onRequests, onOpen, 
   return (
     <View>
       <Text style={st.teamTitle}>{isToday ? t('register.teamToday') : fmtDay(t, date)}</Text>
+      {data?.managerOf ? <Chip label={t('register.branchTeam', { name: data.managerOf.name })} tone="yellow" icon="map-pin" style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}
       <Subtle style={{ fontSize: 15, marginTop: 2 }}>{fmtDayLong(t, date)}</Subtle>
 
       <TouchableOpacity disabled={!reqCount} onPress={onRequests} activeOpacity={0.7} style={st.reqRow}>
@@ -551,7 +552,7 @@ function TeamDay({ t, date, data, error, onRetry, reqCount, onRequests, onOpen, 
       )}
 
       {!!data?.holiday && <Chip label={t('register.holidayName', { name: data.holiday })} tone="blue" icon="gift" style={{ marginTop: 14 }} />}
-      {data && !people.length && <Empty>{branch ? t('staff.noOneInBranch') : s?.off ? t('register.weeklyOffAll') : t('register.noStaff')}</Empty>}
+      {data && !people.length && <Empty>{data.managerOf === null ? t('register.noBranchYet') : branch || data.managerOf ? t('staff.noOneInBranch') : s?.off ? t('register.weeklyOffAll') : t('register.noStaff')}</Empty>}
 
       {people.map((p, i) => {
         const line = statusLine(t, p);
