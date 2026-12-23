@@ -252,7 +252,7 @@ async function viewToday(root, date = istToday()) {
           p.attendanceId ? { id: p.attendanceId, in: p.checkIn, out: p.checkOut, note: p.note } : null, () => viewToday(root, date)) },
         p.attendanceId ? 'Edit day' : 'Add attendance')),
       h('td', { class: 'num' }, p.checkIn), h('td', { class: 'num' }, outCell(p, () => viewToday(root, date))), h('td', { class: 'num hide-sm' }, p.hours),
-      h('td', { class: 'place hide-sm' }, place, place && mapLink ? ' · ' : '', mapLink, dist),
+      h('td', { class: 'place hide-sm' }, p.checkInQr ? h('span', { class: 'tag', title: 'Checked in by scanning the branch kiosk' }, 'QR scan') : null, p.checkInQr && place ? ' ' : '', place, place && mapLink ? ' · ' : '', mapLink, dist),
       h('td', {}, h('div', { class: 'selfies' },
         p.checkInSelfie ? h('img', { src: p.checkInSelfie, alt: 'Check-in selfie', title: 'Check-in selfie', onclick: () => showPhoto(p.checkInSelfie, `${p.name} · check-in ${p.checkIn}`) }) : null,
         p.checkOutSelfie ? h('img', { src: p.checkOutSelfie, alt: 'Check-out selfie', title: 'Check-out selfie', onclick: () => showPhoto(p.checkOutSelfie, `${p.name} · check-out ${p.checkOut}`) }) : null)),
@@ -970,9 +970,11 @@ function branchesCard() {
   const draw = () => list.replaceChildren(state.branches.length
     ? h('table', { class: 'mini' }, h('tbody', {}, state.branches.map((b) => h('tr', {},
       h('td', {}, h('b', {}, b.name), h('small', { class: 'dist' }, [b.address,
-        b.office ? `Own location lock: within ${fmtDistance(b.office.radiusM)}` : state.company.office ? 'Uses the company location' : null].filter(Boolean).join(' · '))),
+        b.office ? `Own location lock: within ${fmtDistance(b.office.radiusM)}` : state.company.office ? 'Uses the company location' : null,
+        b.kiosk?.on ? (b.kiosk.qrRequired ? 'Kiosk on, QR required' : 'Kiosk on') : null].filter(Boolean).join(' · '))),
       h('td', { class: 'num' }, plural(b.staffCount ?? 0, 'person').replace('persons', 'people')),
       h('td', {}, h('div', { class: 'actions' },
+        h('button', { class: 'btn ghost small', type: 'button', onclick: () => kioskForm(b, reload) }, 'Kiosk & QR'),
         h('button', { class: 'btn ghost small', type: 'button', onclick: () => branchForm(b, reload) }, 'Edit'),
         h('button', { class: 'btn ghost small', type: 'button', onclick: () => removeBranch(b) }, 'Delete')))))))
     : h('p', { class: 'muted' }, 'No branches yet. One office? You don’t need any.'));
@@ -1027,6 +1029,44 @@ function branchForm(b, onDone) {
     } catch (err) { msg.textContent = err.message; btn.disabled = false; }
   });
   openModal([h('h3', {}, b ? `Edit ${b.name}` : 'Add a branch'), form]);
+}
+
+// Branch kiosk: a tablet or phone at the branch shows a QR code that changes every 20 seconds; staff scan it with
+// the app when they check in. Opened with a 6-digit PIN; "QR required" makes the scan the only way to check in there.
+function kioskForm(b, onDone) {
+  const link = `${location.origin}/kiosk?b=${b.id}`;
+  const msg = h('p', { class: 'msg' });
+  const pin = h('input', { name: 'pin', inputmode: 'numeric', maxlength: 6, pattern: '\\d{6}', placeholder: '6 digits', autocomplete: 'off' });
+  const required = h('input', { type: 'checkbox', checked: !!b.kiosk?.qrRequired, disabled: !b.kiosk?.on });
+  const save = async (bodyIn, note) => {
+    msg.className = 'msg'; msg.textContent = '';
+    try {
+      const r = await api(`/branches/${b.id}/kiosk`, { method: bodyIn ? 'POST' : 'DELETE', body: bodyIn || undefined });
+      closeModal(); toast(note); await onDone(); kioskForm({ ...b, ...r.branch }, onDone);
+    } catch (err) { msg.textContent = err.message; }
+  };
+  const on = !!b.kiosk?.on;
+  openModal([h('h3', {}, `Kiosk & QR · ${b.name}`),
+    h('p', { class: 'hint' }, 'Put a tablet or old phone at the branch with the kiosk link open. It shows a QR code that changes every 20 seconds. Staff scan it in the Haazri app when they check in, which proves they are really at the branch (no location needed).'),
+    on ? h('p', { class: 'hint' }, h('span', { class: 'pill present' }, 'On'), b.kiosk.qrRequired ? ' Check-in here needs a scan.' : ' Staff can scan, or check in as before.')
+      : h('p', { class: 'hint' }, h('span', { class: 'pill inactive' }, 'Off'), ' Set a PIN to turn it on.'),
+    h('form', { onsubmit: (e) => { e.preventDefault(); save({ pin: pin.value.trim() }, on ? 'Kiosk PIN changed: open kiosks need the new PIN' : 'Kiosk turned on'); } },
+      h('div', { class: 'row2' }, h('label', { class: 'field' }, h('span', {}, on ? 'New kiosk PIN' : 'Kiosk PIN'), pin),
+        h('div', { class: 'field' }, h('span', {}, '\u00a0'), h('button', { class: 'btn small', type: 'submit' }, on ? 'Change PIN' : 'Set PIN and turn on'))),
+      h('p', { class: 'hint legend', style: 'margin:0 0 8px' }, 'Keep the PIN private: anyone with it can show this branch’s code. Changing it locks every open kiosk.')),
+    on ? h('div', { class: 'field' }, h('span', {}, 'Kiosk link (open it on the kiosk device)'),
+      h('input', { value: link, readonly: true, onclick: (e) => e.target.select() }),
+      h('div', { class: 'loc-actions', style: 'margin-top:8px' },
+        h('button', { class: 'btn ghost small', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(link); toast('Link copied'); } catch { toast('Select the link and copy it'); } } }, 'Copy link'),
+        h('a', { class: 'btn ghost small', href: link, target: '_blank', rel: 'noopener' }, 'Open kiosk'),
+        h('a', { class: 'btn ghost small', href: `https://wa.me/?text=${encodeURIComponent(`Haazri kiosk for ${b.name}: ${link}`)}`, target: '_blank', rel: 'noopener' }, 'Share on WhatsApp'))) : null,
+    on ? h('label', { class: 'check' }, required,
+      h('span', {}, h('b', {}, 'QR required for check-in'), h('small', {}, 'People in this branch can only check in by scanning the kiosk. Turn on only after everyone has the latest Haazri app (older versions can’t scan).'))) : null,
+    msg,
+    h('div', { class: 'foot' },
+      on ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { if (confirm(`Turn off the ${b.name} kiosk? Open kiosks stop showing codes and staff check in as before.`)) save(null, 'Kiosk turned off'); } }, 'Turn kiosk off') : null,
+      h('button', { class: 'btn ghost', type: 'button', onclick: closeModal }, 'Close'))]);
+  required.addEventListener('change', () => save({ qrRequired: required.checked }, required.checked ? 'QR now required for check-in' : 'QR no longer required'));
 }
 
 // ---------- Shifts ----------

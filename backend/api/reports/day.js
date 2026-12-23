@@ -29,6 +29,7 @@ export default route({
         designation: s.designation,
         department: s.department,
         branchId: s.branch_id ?? null,
+        checkInQr: !!r?.check_in_qr, // checked in by scanning the branch kiosk
         // the office this person checks in at (their branch's own, else the company's), for "far from office"
         officeRadiusM: officeFor({ org: admin.org, branch: branchById.get(s.branch_id) })?.radiusM ?? null,
         status,
