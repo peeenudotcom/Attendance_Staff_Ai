@@ -2,59 +2,60 @@
 
 Read `CLAUDE.md` first for the full picture. This file is the short "what's happening now" list.
 
-## 1.0.1 in review (23 Dec 2026)
-- iOS 1.0.1 build 19 and Android 1.0.1 version code 9, both from main `ce6e7bf`, sent for review on 23 Dec.
-- Haazri Test (TestFlight, builds 18-20) is a lost Codex experiment, not this code. See CLAUDE.md open item 0.
+## Store status
+- **Live:** 1.0 (iOS build 15, Android version code 7).
+- **In review since 23 Dec:** 1.0.1 (iOS build 19, Android version code 9), both from main `ce6e7bf`. Keep the review
+  demo accounts (9000000001 / 9000000002, Demo Company) exactly as they are until both are approved.
+- **Next release: 1.0.2.** `app.json` version is already 1.0.2 and everything below is merged to main. Build it only
+  after 1.0.1 is approved. The owner tested a 1.0.2 preview APK on 23 Dec (it works; the Play Store Haazri had to be
+  uninstalled first because of the different signing key).
+- Haazri Test (TestFlight, builds 18-20) is a lost Codex experiment. After 1.0.1 is approved the owner deletes it.
 
-## Two Haazri icons on the owner's iPhone (Dec 2026)
-- "Haazri" from the App Store is the original app (`com.tarahut.attendance`, version 1.0, old design, no instant
-  updates). "Haazri" from TestFlight is the Haazri Test app (`com.tarahut.attendance.test`, build 20, latest code).
-  Different bundle IDs, so iOS keeps both. Same code; nothing is split between them.
-- Fix: version is now 1.0.1 in `app.json`. Release it as the original app with the `production` profile:
-  `eas build -p ios --profile production` then `eas submit -p ios --latest` (and
-  `eas build -p android --profile production` then `eas submit -p android --latest`, then promote the draft to
-  Production in Play Console). Once 1.0.1 is live, the owner deletes the TestFlight app and keeps only the App Store
-  one. Don't build the `haazri-test` profile for releases.
-
-## Just finished (all merged to `main`)
-- PR #38: light Apple-style "glass" look (owner chose "Full light Apple style", based on an Airtel app screenshot).
-  Soft grey page `#EEF1F6`, white rounded cards, navy `#13213D` buttons, yellow `#F6CF4C` highlight, floating
-  frosted-glass tab bar (`src/navigation/AppNavigator.js`, `expo-blur` on iOS, near-white on Android/web).
-  Check-in screen fits on one screen: compact address line above the camera, camera at most 36% of the screen height.
-- PR #36/#37: smaller fonts (`maxFontSizeMultiplier` 1.2 in `App.js`), check-in opens full screen.
-- Earlier: new layout from the owner's mockups, English/Punjabi/Hindi app screens, face match (free local engine by
-  default), overtime, paid leave balance, payslips, daily WhatsApp summary, WhatsApp sign-in codes, self sign-up.
-
-## How the owner sees app changes
-- Store 1.0 builds (iOS build 15, Android versionCode 7) are in review and do NOT have instant updates; they show the
-  old UI.
-- The owner's TestFlight build 16 and the Android preview APK DO have instant updates. To publish the latest app code:
-  `git checkout main && git pull && eas update --channel production --message "..."` (and `--channel preview` for the
-  APK). Then close and reopen the app twice.
-- Last step given to the owner: publish "Light glass look" with the command above and send screenshots of anything
-  that looks wrong. Waiting on that feedback.
+## Merged to main in this stretch (Dec 2026)
+- PR #44-#48: branches, branch managers, QR kiosk (migration 019), in-app business sign-up and "Need help signing in?",
+  beige look.
+- PR #43: 1.0.2 release prep (version, smaller Android build, camera text) and new store screenshots (8, beige) in
+  `assets/store/`.
+- PR #49 (migration 020): managers' teams picked person by person (`reports_to`, "Everyone in their branch") and rights
+  ticked per manager (approve, attendance, staff, pay; later announce).
+- PR #50: App Store keywords and a Play description sentence so "Tara Hut", "hazri", "hajri" find the app (paste at
+  release, step 5 of `docs/RELEASE_1.0.2.md`).
+- PR #51 (migration 021), the users' feedback batch: owner "Doesn't mark attendance", You → My details (photo, name,
+  email, phone with approval, birthday, address, emergency contact, bank, UPI), safer account deletion that keeps the
+  company's records with a 30-day undo, company branding (logo + colour, switched on per company in Clients),
+  correction "Other" + dropdowns, announcements (app banner, push, email, optional WhatsApp, holiday, seen-by),
+  in-person one-time sign-in codes, email optional when adding staff, privacy policy updated.
+- Migrations 001-021 are all applied in Supabase.
 
 ## Next, in order
-1. Fix whatever the owner reports from testing the glass look (send them exact steps to re-publish afterwards).
-2. Watch both store reviews (Apple build 15 is back in review after the 21 Oct reply). Keep the demo accounts as they
-   are.
-3. After both stores approve 1.0: release 1.0.1 from `main` (raise `version` in `app.json`; this also changes the
-   Expo Updates runtime version, so 1.0.1 builds only receive updates published after they are built). If a new
-   preview APK is made, point the `/android` redirect in `backend/vercel.json` at it.
-4. Make email optional when an admin adds staff (app `AddStaffScreen` + dashboard + `backend/api/staff`). Planned for
-   1.0.1.
-5. Get a native speaker to check the Punjabi and Hindi strings in `src/i18n/strings/`.
+1. Watch the 1.0.1 reviews; answer reviewer messages.
+2. When 1.0.1 is approved, the owner releases 1.0.2 following `docs/RELEASE_1.0.2.md`:
+   - first the Firebase set-up in `docs/ANDROID_PUSH.md` (Android push), then preview APK, then store builds;
+   - paste the What's new text, the new screenshots and the search keywords;
+   - update the store "data collected" answers (address, bank/UPI, date of birth, emergency contact).
+   - Afterwards point the `/android` redirect in `backend/vercel.json` at the new preview APK (ask the owner for the
+     EAS build link).
+3. Optional: WhatsApp announcement template `haazri_announcement` (Utility, `Message from {{1}}: {{2}}`), then Vercel env
+   `WHATSAPP_ANNOUNCE_TEMPLATE` and redeploy. Until then the WhatsApp box in Announcements is greyed out.
+4. Native-speaker check of Punjabi and Hindi strings (`src/i18n/strings/`), many new ones in this stretch.
+5. Whatever new user feedback the owner sends. Owner's way of working: they send items one by one; Claude explains
+   what exists, asks only what's needed, keeps a running list, and builds everything together when told "build".
 
 ## Waiting on the owner (nothing to code)
-- Face match: turn it on for TARAhutAIBuilds (dashboard Settings → Face match), reset saved photos in Staff, test.
-- Daily WhatsApp summary: create a Utility template with 6 body variables in Meta and set
-  `WHATSAPP_SUMMARY_TEMPLATE` in Vercel, then redeploy.
-- Switch off one of the duplicate "Vishu" staff entries in TARAhutAIBuilds.
-- Optional: Firebase `google-services.json` via EAS env for Android push.
-- Optional (asked, no answer yet): move the web dashboard and app icon from maroon to the new navy/yellow look.
+- Tick "Doesn't mark attendance" for themselves in each existing company (only new sign-ups get it automatically).
+- Try on the live dashboard: an announcement, a sign-in code, branding for a company (Clients → Branding).
+- Switch off one of the duplicate "Vishu" staff entries in TARAhutAIBuilds (numbers ending 3184 and 4697).
+- Daily WhatsApp summary: Utility template with 6 body variables, then `WHATSAPP_SUMMARY_TEMPLATE` in Vercel.
+- Parked, owner chose not now: SMS backup for sign-in codes (MSG91 + DLT registration; old PR #40 is unmerged and out
+  of date), a separate white-label app per customer ("Level 2" branding), no-location check-in, a fixed check-in place
+  per person.
 
 ## Useful checks
-- Backend tests: `cd backend && npm test` (13 tests, in-memory fake Supabase).
+- Backend tests: `cd backend && npm test` (19 tests, in-memory fake Supabase). The fake now supports list inserts and
+  `getPublicUrl`; it does not apply column defaults, so routes set `status`/`created_at` explicitly.
 - Face engine on a deployment: `/api/face-selftest`.
 - Logs: Vercel project `prj_HQyVSlkBNdD1HgZAV4icCMrHhMJB` (runtime logs), Supabase project `oilkvoexlvhkjthpvgfr`.
-- Web preview of the app: `npx expo start --web` (some screens need a real phone: camera, location, push).
+- App preview in a browser: `npx expo export -p web`, serve the folder, and route `https://haazri.tarahutaibuilds.com/api/**`
+  to a local server running the real routes against an in-memory database (camera, location and push need a phone).
+- No EXPO_TOKEN in cloud sessions: EAS builds and `eas update` run on the owner's Mac. GitHub is reached with `gh api`
+  (REST only). The Supabase tool may be missing: give the owner SQL to run in the SQL Editor.

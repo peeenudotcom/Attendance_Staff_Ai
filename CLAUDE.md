@@ -1,21 +1,22 @@
 # TARAhut Haazri: handover for Claude
 
 Staff attendance app sold to companies (B2B). Owner: Parveen Sukhija. Legal entity **SUKHIJA TECHNO AID**, brand
-**TARAhut AI Builds** (tarahutaibuilds.com). Status on 23 Dec 2026: version 1.0.1 (new design, three languages, all salary
-extras, face match, Expo Updates) is in store review: iOS build 19 (App Store Connect) and Android version code 9
-(Production track), both built from main `ce6e7bf`. Earlier 1.0 (iOS 15, Android 7) is live. Pilot companies: TARAhutAIBuilds
-(own staff) and My Visa Guide (admin Rohit Sethi).
+**TARAhut AI Builds** (tarahutaibuilds.com). Status on 23 Dec 2026: 1.0 (iOS 15, Android 7) is live; 1.0.1 (iOS build 19,
+Android version code 9, from main `ce6e7bf`) is in store review. Main is at version **1.0.2** (branches, managers with
+rights, QR kiosk, in-app sign-up, beige look, My details, announcements, branding, users' feedback batch), to be built
+only after 1.0.1 is approved: see `docs/RELEASE_1.0.2.md`. Current state and next steps: `docs/HANDOFF.md`. Pilot
+companies: TARAhutAIBuilds (own staff) and My Visa Guide (admin Rohit Sethi).
 
 ## What is where
 
 | Part | Location | Notes |
 | --- | --- | --- |
-| Mobile app (Expo SDK 54, RN 0.81) | `App.js`, `src/` (screens, services/api.js, navigation) | iOS + Android, package/bundle `com.tarahut.attendance`. Design kit in `src/ui` (navy/yellow; use it, no ad-hoc colours); English/Punjabi/Hindi in `src/i18n` (each screen's words in `src/i18n/strings/<name>.js`, every key in en, pa, hi). Tabs: Register, Requests (admin) or Leave (staff), Staff (admin), You |
+| Mobile app (Expo SDK 54, RN 0.81) | `App.js`, `src/` (screens, services/api.js, navigation) | iOS + Android, package/bundle `com.tarahut.attendance`. Design kit in `src/ui` (beige look, `LOOK` in tokens.js; use it, no ad-hoc colours; a company's brand colour replaces the gold accent via `applyBrand`); English/Punjabi/Hindi in `src/i18n` (each screen's words in `src/i18n/strings/<name>.js`, every key in en, pa, hi). Tabs: Register, Requests (admin) or Leave (staff), Staff (admin), You |
 | Backend API (Vercel functions, Node 24) | `backend/api/**`, shared logic in `backend/lib/` | Deployed at https://haazri.tarahutaibuilds.com/api |
 | Web dashboard (admins) | `backend/public/dashboard/` (plain JS) | https://haazri.tarahutaibuilds.com/dashboard |
 | Public pages | `backend/public/` (privacy, support, delete-account, get) | Required by the stores |
-| Database | Supabase project `oilkvoexlvhkjthpvgfr`, migrations `backend/supabase/migrations/001…021` | Apply new migrations in order; 001-020 applied, 021 (feedback batch) before its PR merges |
-| Store material | `docs/PLAY_STORE_LISTING.md`, `docs/APP_STORE_*.md`, `store.config.js` (App Store listing as code), `assets/store/` | Screenshots: `screenshots/` (Play 1080x1920), `ios-screenshots-6.3/` (App Store 1206x2622) |
+| Database | Supabase project `oilkvoexlvhkjthpvgfr`, migrations `backend/supabase/migrations/001…021` | Apply new migrations in order; 001-021 applied |
+| Store material | `docs/PLAY_STORE_LISTING.md`, `docs/APP_STORE_*.md`, `store.config.js` (App Store listing as code), `assets/store/` | Screenshots (beige, 8 each): `screenshots/` (Play 1080x1920), `ios-screenshots-6.3/` (1206x2622), `ios-screenshots/` (6.9-inch 1290x2796) |
 | Instant app updates | Expo Updates, guide in `docs/APP_UPDATES.md` | Only builds made after it was merged have it (store 1.0 builds do NOT) |
 | Haazri Test (iOS only) | `eas.json` profile `haazri-test`, `APP_VARIANT` in `app.config.js` | Same code, name "Haazri Test", bundle `com.tarahut.attendance.test`, App Store Connect id `6825753645`, update channel `haazri-test`. For the owner's testing only; real releases use the `production` profile (the original Haazri) |
 | Config plugins | `plugins/with-adi-registration.js` (Android developer verification token), `plugins/with-android-abis.js` (ARM only) | |
@@ -32,8 +33,8 @@ Hosting and accounts (IDs are not secrets):
 
 ## How it works (essentials)
 - Sign-in: phone number, then a 4-digit code sent on WhatsApp (`backend/lib/whatsapp.js`) and by email
-  (`backend/lib/otp.js`); either arriving is enough. Staff must be added by an admin first (app and dashboard still
-  require an email; making it optional is planned for 1.0.1). Live since 21 Oct 2026.
+  (`backend/lib/otp.js`); either arriving is enough. Staff must be added by an admin first; email is optional (then
+  WhatsApp, or a one-time code the owner gives in person). Live since 21 Oct 2026.
 - Self sign-up: any business creates its company and first admin at https://haazri.tarahutaibuilds.com/start
   (`backend/api/signup.js`, `lib/companies.js`); support gets a "New sign-up" email. Cited in the Apple 3.2 reply.
   In the app (1.0.2+): sign-in screen → Create your business (`src/screens/CreateBusinessScreen.js`): `/api/signup/codes`
@@ -111,19 +112,14 @@ Hosting and accounts (IDs are not secrets):
 - Push App Store text: `REVIEW_CODE=xxxx eas metadata:push`.
 
 ## Open items (as of 23 Dec 2026)
-0. Watch the 1.0.1 reviews (Apple and Google). After approval the owner deletes the TestFlight "Haazri Test" app.
-   Haazri Test builds 18-20 (separate Expo project `haazri-test`, beige design, branches/kiosk/test mode) were made
-   by Codex from code that was never pushed and is lost; only `build 20.ipa` survives on the owner's backup drive. Their
-   server routes (`/api/test-environment`, `/test-onboarding/*`, `/test-workforce/*`) were never deployed. Rebuild any
-   of it as new work on a branch. Android auto-submit has no Play service account: upload the .aab in Play Console.
-1. Watch both store reviews; answer reviewer messages; keep demo accounts unchanged.
-2. Main now has instant updates (Expo Updates). The next store builds (1.0.1) should be made from main so they can
-   receive instant fixes; raise `version` in app.json for that release. `/android` (redirect in backend/vercel.json)
-   points at the current preview APK: update it when a new preview build replaces it.
-3. Optional: Firebase (`google-services.json` via EAS env) so Android receives push notifications.
-4. Ideas parked: office Wi-Fi check-in (server checks request IP), company plans/billing (charge companies outside the
-   app; no in-app purchases; never mention prices in the iOS app). Planned for 1.0.1: new layout (owner is planning
-   it), then English/Punjabi/Hindi app screens (emails stay English), email optional when adding staff. The app parts
-   of leave balance and My payslips are in the code and ship with 1.0.1.
-6. Apple: replied to a Guideline 2.1 info request on 21 Oct with a screen recording; build 15 is back in review.
-5. Duplicate "Vishu" staff entries in TARAhutAIBuilds (numbers ending 3184 and 4697): owner to switch one off.
+Details and order in `docs/HANDOFF.md`.
+1. Watch the 1.0.1 reviews; keep the demo accounts unchanged; after approval the owner deletes TestFlight "Haazri Test"
+   (a lost Codex experiment: builds 18-20 came from code that was never pushed; rebuild any of it as new work).
+2. Release 1.0.2 after 1.0.1 is approved (`docs/RELEASE_1.0.2.md`: Firebase first via `docs/ANDROID_PUSH.md`, store
+   data answers, screenshots, keywords). Android auto-submit has no Play service account: upload the .aab in Play
+   Console. Then update the `/android` redirect in backend/vercel.json to the new preview APK.
+3. Optional: WhatsApp announcement template (`WHATSAPP_ANNOUNCE_TEMPLATE`) and daily summary template.
+4. Native-speaker check of the Punjabi and Hindi strings.
+5. Parked: SMS sign-in backup (MSG91/DLT; PR #40 unmerged, out of date), per-customer white-label apps, office Wi-Fi
+   check-in, company plans/billing (charge outside the app; no in-app purchases; never mention prices in the iOS app).
+6. Duplicate "Vishu" staff entries in TARAhutAIBuilds (numbers ending 3184 and 4697): owner to switch one off.
