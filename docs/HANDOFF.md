@@ -1,6 +1,10 @@
-# Handoff: where the work stands (22 Oct 2026)
+# Handoff: where the work stands (23 Dec 2026)
 
 Read `CLAUDE.md` first for the full picture. This file is the short "what's happening now" list.
+
+## 1.0.1 in review (23 Dec 2026)
+- iOS 1.0.1 build 19 and Android 1.0.1 version code 9, both from main `ce6e7bf`, sent for review on 23 Dec.
+- Haazri Test (TestFlight, builds 18-20) is a lost Codex experiment, not this code. See CLAUDE.md open item 0.
 
 ## Two Haazri icons on the owner's iPhone (Dec 2026)
 - "Haazri" from the App Store is the original app (`com.tarahut.attendance`, version 1.0, old design, no instant
