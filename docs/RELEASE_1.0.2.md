@@ -35,7 +35,15 @@ Short version (Google Play "Release notes", App Store "What's New in This Versio
      ones, upload the 8 from `screenshots/`, Save.
    - App Store Connect → Haazri → the 1.0.2 version → Previews and Screenshots → iPhone 6.9" and 6.3": delete the old
      ones, drag in the 8 new ones, Save. (Screenshots can only be changed on a version that is not yet in review.)
-5. Update the `/android` link in `backend/vercel.json` to the new preview APK (ask Claude).
+5. **Search words** (so "Tara Hut Haazri", "hazri" and "hajri" find the app):
+   - App Store Connect → Haazri → the 1.0.2 version → App Information area of the version page → **Keywords**: replace
+     the box with this one line, then Save (it can only change with a new version):
+     `tara,hut,hazri,hajri,haziri,hajiri,staff,check in,leave,payroll,salary,employee,hr,shift,clock in`
+   - Play Console → Haazri → Grow users → Store presence → Main store listing → **Full description**: add this as the
+     last paragraph, then Save (Play allows this any time, no new build needed; do it after the 1.0.1 review ends):
+     `The name comes from haazri (also written hazri or hajri), the Hindi and Punjabi word for attendance. You may also see us as Tara Hut Haazri.`
+   - Both stores take a few days to two weeks to pick up new words.
+6. Update the `/android` link in `backend/vercel.json` to the new preview APK (ask Claude).
 
 ## Test checklist (on the test APK)
 

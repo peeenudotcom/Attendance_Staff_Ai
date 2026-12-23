@@ -85,6 +85,11 @@ running on demo data. You can swap in shots from a real Android phone later (sig
 > Location is read only when you check in or out, never in the background. Selfies are stored privately and shown only to your company's admins. No ads, no tracking, no in-app purchases. You can delete your account from the app at any time.
 >
 > Haazri is for companies that use TARAhut Haazri. Your company's admin adds you first; then sign in with your phone number and a code sent to your email.
+>
+> The name comes from haazri (also written hazri or hajri), the Hindi and Punjabi word for attendance. You may also see us as Tara Hut Haazri.
+
+The last sentence is for search: Google Play has no keyword box and only reads the name and descriptions, so it
+lets "Tara Hut Haazri", "hazri" and "hajri" find the app. Keep it as one natural sentence (Google refuses lists of keywords).
 
 **Release notes** (for the first release, "en-IN"):
 

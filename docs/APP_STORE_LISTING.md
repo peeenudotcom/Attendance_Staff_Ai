@@ -45,9 +45,10 @@ App Store Connect → TARAhut Attendance.
 >
 > TARAhut Haazri is made by TARAhut AI Builds.
 
-**Keywords** (100 chars max, comma-separated, no spaces):
+**Keywords** (100 chars max, comma-separated, no spaces; 97 used). The title and subtitle words are searched anyway, so these add
+the split name ("tara hut") and other spellings of haazri:
 
-> attendance,check in,selfie,staff,employee,timesheet,geo,location,workforce,team,hr,clock in,shift
+> tara,hut,hazri,hajri,haziri,hajiri,staff,check in,leave,payroll,salary,employee,hr,shift,clock in
 
 **Support URL:** https://haazri.tarahutaibuilds.com/support
 **Marketing URL:** leave empty (optional)
