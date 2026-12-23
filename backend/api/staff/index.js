@@ -2,8 +2,8 @@ import { db, must } from '../../lib/db.js';
 import { route, body, HttpError } from '../../lib/http.js';
 import { fmtTime, istDay } from '../../lib/attendance.js';
 import { sendWelcomeEmail } from '../../lib/email.js';
-import { staffFields, adminView, managerView, assertManagerHasBranch } from '../../lib/staff-fields.js';
-import { inTeam, isManager } from '../../lib/team.js';
+import { staffFields, adminView, managerView, assertManagerHasBranch, assertReportsTo, managerEditable } from '../../lib/staff-fields.js';
+import { assertRight, hasRight, inTeam, isManager, leadsBranch, setTeam } from '../../lib/team.js';
 import { assertShiftInOrg } from '../../lib/shifts.js';
 import { assertBranchInOrg } from '../../lib/branches.js';
 
@@ -14,7 +14,7 @@ export default route({
     let q = db().from('staff').select('*').eq('org_id', admin.org_id).order('name');
     if (req.query.include !== 'inactive') q = q.eq('active', true);
     const staff = must(await q).filter((s) => inTeam(admin, s));
-    const view = isManager(admin) ? managerView : adminView;
+    const view = isManager(admin) && !hasRight(admin, 'pay') ? managerView : adminView;
     const today = must(await db().from('attendance').select('staff_id, status, check_in_at, check_out_at')
       .eq('org_id', admin.org_id).eq('date', istDay(new Date())));
     const byStaff = new Map(today.map((t) => [t.staff_id, t]));
@@ -31,10 +31,20 @@ export default route({
     };
   },
 
-  // POST /api/staff { name, phone, email, department?, designation?, salaryType?, salary?, role? } (Bearer, admin)
+  // POST /api/staff { name, phone, email, department?, designation?, salaryType?, salary?, role?, reportsTo?,
+  //   teamWholeBranch?, managerRights? } (Bearer, admin; or a manager with the 'staff' right: adds a staff member
+  //   to their own team, reporting to them, in their branch; pay only with the 'pay' right)
   async POST(req, { staff: admin }) {
-    if (admin.role !== 'admin') throw new HttpError(403, 'Only admins can do this');
-    const fields = staffFields(body(req));
+    let fields;
+    if (isManager(admin)) {
+      assertRight(admin, 'staff');
+      fields = managerEditable(staffFields(body(req)), admin);
+      fields.reports_to = admin.id;
+      fields.branch_id = leadsBranch(admin) ? admin.branch_id : null;
+    } else {
+      fields = staffFields(body(req));
+      await assertReportsTo(db(), must, fields.reports_to, admin.org_id, null);
+    }
     assertManagerHasBranch(fields);
     await assertShiftInOrg(db(), fields.shift_id, admin.org_id);
     await assertBranchInOrg(db(), fields.branch_id, admin.org_id);
@@ -43,6 +53,7 @@ export default route({
       .select('*').single();
     if (error?.code === '23505') throw new HttpError(409, 'This phone number is already registered');
     if (error) throw new Error(error.message);
+    if (!isManager(admin) && data.role === 'manager' && Array.isArray(body(req).team)) await setTeam(admin.org_id, data.id, body(req).team);
 
     // The account exists either way; a failed welcome email shouldn't undo it.
     let invited = true;
@@ -52,6 +63,6 @@ export default route({
       invited = false;
       console.error('[staff] welcome email failed:', err.message);
     }
-    return { ok: true, invited, staff: adminView(data) };
+    return { ok: true, invited, staff: (isManager(admin) && !hasRight(admin, 'pay') ? managerView : adminView)(data) };
   },
 }, { team: true });

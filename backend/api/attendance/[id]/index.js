@@ -9,7 +9,7 @@ async function findRecord(id, me) {
   const orgId = me.org_id;
   const r = must(await db().from('attendance').select('*').eq('id', id).eq('org_id', orgId).maybeSingle());
   if (!r) throw new HttpError(404, 'Attendance record not found');
-  await assertInTeam(me, r.staff_id, { notSelf: true });
+  await assertInTeam(me, r.staff_id, { notSelf: true, right: 'attendance' });
   await assertMonthsOpen(orgId, [r.date]);
   return r;
 }

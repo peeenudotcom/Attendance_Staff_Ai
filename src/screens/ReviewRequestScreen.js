@@ -9,6 +9,7 @@ import '../i18n/strings/corrections';
 import '../i18n/strings/leave';
 import { Screen, AppHeader, WeekStrip, Avatar, Chip, Button, InfoRow, Field, Subtle, Icon, T, weekOf, datesBetween } from '../ui';
 import { daysText, STATUS_TONE } from './LeaveScreen';
+import { can } from '../utils/rights';
 
 // Review one leave or correction request (admin): the details, then Approve or Reject (with an optional note).
 // Params: { kind: 'leave' | 'correction', request } (a request as Requests lists it).
@@ -103,7 +104,9 @@ export default function ReviewRequestScreen({ navigation, route }) {
         </View>
       )}
 
-      {r.status === 'pending' && (
+      {r.status === 'pending' && !can(user, 'approve') && <Subtle style={{ marginTop: 18 }}>{t('requests.ownerDecides')}</Subtle>}
+
+      {r.status === 'pending' && can(user, 'approve') && (
         <>
           <Subtle style={{ marginTop: 18, marginBottom: 14 }}>
             {t('requests.reviewHint')}{isLeave ? '' : ` ${t('requests.correctionHint')}`}
@@ -130,7 +133,7 @@ export default function ReviewRequestScreen({ navigation, route }) {
         </>
       )}
 
-      {isLeave && r.status === 'approved' && (
+      {isLeave && r.status === 'approved' && can(user, 'approve') && (
         <Button title={t('requests.withdrawApproval')} variant="danger" icon="rotate-ccw" style={{ marginTop: 22 }}
           busy={busy === 'reject'} onPress={withdrawApproval} />
       )}

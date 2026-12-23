@@ -8,6 +8,7 @@ import {
   Screen, AppHeader, Field, ChoiceRow, Button, SectionTitle, Subtle, Divider, Card, BranchPicker, T,
 } from '../ui';
 
+import { can } from '../utils/rights';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Form values from a staff record (edit) or blanks (new person).
@@ -45,7 +46,11 @@ export default function AddStaffScreen({ navigation, route }) {
   }, [editing]);
 
   const isMe = editing && person.id === user?.id;
-  const canEdit = user?.role === 'admin'; // branch managers can look, not change
+  const admin = user?.role === 'admin';
+  // A manager with the 'staff' right adds and edits staff in their team (not themself, managers or admins); pay
+  // only with the 'pay' right. Roles, branches and teams are the owner's.
+  const canEdit = admin || (can(user, 'staff') && !isMe && (!editing || person.role === 'staff'));
+  const showPay = admin || can(user, 'pay');
   const deleted = editing && !!person.deletedAt; // deleted their account: the server refuses changes
   const locked = deleted || !canEdit;
 
@@ -62,10 +67,9 @@ export default function AddStaffScreen({ navigation, route }) {
       name, phone, email,
       designation: f.designation.trim(),
       department: f.department.trim(),
-      salaryType: f.salaryType || null,
-      salary: f.salary.trim() ? Number(f.salary.trim()) : null,
-      role: f.role,
-      ...(f.branchId ? { branchId: f.branchId } : {}),
+      ...(showPay ? { salaryType: f.salaryType || null, salary: f.salary.trim() ? Number(f.salary.trim()) : null } : {}),
+      ...(admin ? { role: f.role } : {}),
+      ...(admin && f.branchId ? { branchId: f.branchId } : {}),
     };
 
     setSaving(true);
@@ -85,6 +89,8 @@ export default function AddStaffScreen({ navigation, route }) {
       const changed = {};
       for (const k of Object.keys(after)) {
         if (after[k] === before[k]) continue;
+        if (!admin && ['role', 'branchId'].includes(k)) continue;
+        if (!showPay && ['salary', 'salaryType'].includes(k)) continue;
         if (k === 'salary') changed.salary = data.salary;
         else if (k === 'salaryType') changed.salaryType = data.salaryType;
         else if (k === 'branchId') changed.branchId = f.branchId || null;
@@ -164,7 +170,7 @@ export default function AddStaffScreen({ navigation, route }) {
       <Field label={t('staff.designation')} placeholder={t('staff.designationPh')} value={f.designation} onChangeText={set('designation')} editable={!locked} />
       <Field label={t('staff.department')} placeholder={t('staff.departmentPh')} value={f.department} onChangeText={set('department')} editable={!locked} />
 
-      {canEdit ? (<>
+      {canEdit && showPay ? (<>
       <Divider style={{ marginVertical: 18 }} />
       <SectionTitle style={{ marginBottom: 14 }}>{t('staff.pay')}</SectionTitle>
       <Text style={st.label}>{t('staff.payType')}</Text>
@@ -175,19 +181,21 @@ export default function AddStaffScreen({ navigation, route }) {
         keyboardType="numeric" editable={!locked} style={{ marginTop: 16 }} />
       </>) : null}
 
+      {admin || !canEdit ? (<>
       <Divider style={{ marginVertical: 18 }} />
       <SectionTitle style={{ marginBottom: 14 }}>{t('staff.access')}</SectionTitle>
       <Text style={st.label}>{t('staff.role')}</Text>
       <ChoiceRow
         options={[{ value: 'staff', label: t('common.staff') },
-          ...(branches.length || f.role === 'manager' ? [{ value: 'manager', label: t('common.manager') }] : []),
+          { value: 'manager', label: t('common.manager') },
           { value: 'admin', label: t('common.admin') }]}
         value={f.role}
-        onChange={locked ? () => {} : set('role')}
+        onChange={locked || !admin ? () => {} : set('role')}
       />
       <Subtle style={{ marginTop: 8 }}>{t(f.role === 'manager' ? 'staff.managerNote' : 'staff.adminNote')}</Subtle>
+      </>) : <Subtle style={{ marginTop: 18 }}>{t('staff.managerAdds')}</Subtle>}
 
-      {branches.length ? (
+      {admin && branches.length ? (
         <>
           <Text style={[st.label, { marginTop: 20 }]}>{t('common.branch')}</Text>
           <BranchPicker branches={branches} all={false} value={f.branchId} onChange={locked ? () => {} : set('branchId')} />
@@ -221,7 +229,7 @@ export default function AddStaffScreen({ navigation, route }) {
       {editing && !locked && !isMe ? (
         <>
           <Divider style={{ marginVertical: 22 }} />
-          {person.active && person.email ? (
+          {admin && person.active && person.email ? (
             <Button title={t('staff.inviteAgain')} icon="send" variant="outline" onPress={invite} busy={busy === 'invite'} disabled={!!busy} style={{ marginBottom: 12 }} />
           ) : null}
           <Button

@@ -19,6 +19,7 @@ import { attendanceAPI, companyAPI, holidaysAPI, leaveAPI, reportsAPI } from '..
 import { scheduleReminders } from '../services/notifications';
 import { normalizeTime, TIME_KEYBOARD } from '../utils/time';
 
+import { can } from '../utils/rights';
 // The Register tab. "My day": today's check-in card and my month (calendar, totals, a day's times, ask for a
 // correction). "Team" (admins): everyone's attendance for a date, with selfies, place and the add / edit / remove
 // day form. Opened as the stack screen "Team" (from a notification) it starts on Team with a back arrow.
@@ -277,6 +278,7 @@ export default function RegisterScreen({ navigation, route }) {
         office={teamData?.office}
         onClose={() => setDetail(null)}
         onPhoto={setPhoto}
+        mayEdit={can(user, 'attendance')}
         onEdit={(p) => {
           setDetail(null);
           setForm({ person: { id: p.id, name: p.name }, record: p.attendanceId ? { id: p.attendanceId, in: p.checkIn, out: p.checkOut, note: p.note } : null });
@@ -552,7 +554,7 @@ function TeamDay({ t, date, data, error, onRetry, reqCount, onRequests, onOpen, 
       )}
 
       {!!data?.holiday && <Chip label={t('register.holidayName', { name: data.holiday })} tone="blue" icon="gift" style={{ marginTop: 14 }} />}
-      {data && !people.length && <Empty>{data.managerOf === null ? t('register.noBranchYet') : branch || data.managerOf ? t('staff.noOneInBranch') : s?.off ? t('register.weeklyOffAll') : t('register.noStaff')}</Empty>}
+      {data && !people.length && <Empty>{data.managerOf !== undefined && !branch ? t('register.noBranchYet') : branch || data.managerOf ? t('staff.noOneInBranch') : s?.off ? t('register.weeklyOffAll') : t('register.noStaff')}</Empty>}
 
       {people.map((p, i) => {
         const line = statusLine(t, p);
@@ -590,13 +592,13 @@ function TeamDay({ t, date, data, error, onRetry, reqCount, onRequests, onOpen, 
 }
 
 // One person's day for the admin: times, selfies, place, flags, and edit / add / remove.
-function PersonSheet({ t, person: p, date, office, onClose, onPhoto, onEdit, onRemoved }) {
+function PersonSheet({ t, person: p, date, office, mayEdit = true, onClose, onPhoto, onEdit, onRemoved }) {
   const insets = useSafeAreaInsets();
   if (!p) return null;
   const line = statusLine(t, p);
   const flags = flagsOf(t, p, office);
   const canAdd = !p.attendanceId && ['absent', 'pending', 'off', 'leave', 'holiday'].includes(p.status);
-  const canEdit = (canAdd || p.attendanceId) && date <= istToday();
+  const canEdit = mayEdit && (canAdd || p.attendanceId) && date <= istToday();
   const faceText = (f) => f && ({ match: 'register.faceMatch', mismatch: 'register.faceMismatch', no_face: 'register.faceNoFace', enrolled: 'register.faceEnrolled', error: 'register.faceError' }[f.result]);
   const remove = () => Alert.alert(t('register.removeTitle', { name: p.name }), t('register.removeBody'), [
     { text: t('common.back'), style: 'cancel' },

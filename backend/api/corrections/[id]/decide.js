@@ -15,7 +15,7 @@ export default route({
     if (typeof b.approve !== 'boolean') throw new HttpError(400, 'Say whether to approve or reject');
     const r = must(await db().from('correction_requests').select('*').eq('id', req.query.id).eq('org_id', admin.org_id).maybeSingle());
     if (!r) throw new HttpError(404, 'Correction request not found');
-    await assertInTeam(admin, r.staff_id, { notSelf: true });
+    await assertInTeam(admin, r.staff_id, { notSelf: true, right: 'approve' });
     if (r.status !== 'pending') throw new HttpError(409, `This request was already ${r.status}`);
     await assertMonthsOpen(admin.org_id, [r.date]);
     if (b.approve) await applyCorrection(admin, r);

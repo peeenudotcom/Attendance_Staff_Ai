@@ -7,7 +7,7 @@ export default route({
   async PUT(req, { staff }) {
     const rec = must(await db().from('attendance').select('staff_id').eq('id', req.query.id).eq('org_id', staff.org_id).maybeSingle());
     if (!rec) throw new HttpError(404, 'Attendance record not found');
-    await assertInTeam(staff, rec.staff_id, { notSelf: true });
+    await assertInTeam(staff, rec.staff_id, { notSelf: true, right: 'attendance' });
     const rows = must(await db().from('attendance')
       .update({ approval: 'approved', reject_reason: null, reviewed_by: staff.id })
       .eq('id', req.query.id).eq('org_id', staff.org_id).select('id'));

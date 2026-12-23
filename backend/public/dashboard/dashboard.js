@@ -18,8 +18,18 @@ function branchPicker(onChange) {
     h('option', { value: 'none', selected: state.branch === 'none' }, 'No branch'));
 }
 const isManager = () => state.user?.role === 'manager';
-// A manager can't add or change their own attendance (an admin does).
-const canEditDay = (personId) => !(isManager() && personId === state.user.id);
+// What a manager may do, as their owner ticked it (Staff → Edit → Rights). Admins can do everything.
+const can = (right) => !isManager() || (state.user.rights || []).includes(right);
+// A manager can't add or change their own attendance (an admin does), and needs the attendance right.
+const canEditDay = (personId) => can('attendance') && !(isManager() && personId === state.user.id);
+const RIGHT_LABELS = {
+  approve: ['Approve requests', 'Approve or reject leave and attendance corrections'],
+  attendance: ['Fix attendance', 'Add a missed check-in or check-out, correct times'],
+  staff: ['Add and edit staff', 'Add people to their team and edit their details (not roles)'],
+  pay: ['See pay', 'See salaries on Staff and the Salary page for their team'],
+};
+const DEFAULT_RIGHTS = ['approve', 'attendance'];
+const teamLabel = () => (state.user.teamWholeBranch !== false && state.myBranch ? state.myBranch.name : 'your team');
 const branchName = (id) => state.branches.find((b) => b.id === id)?.name ?? null;
 const inBranch = (s) => !state.branch || (state.branch === 'none' ? !s.branchId : s.branchId === state.branch);
 
@@ -154,7 +164,7 @@ $('code-form').addEventListener('submit', async (e) => {
   try {
     const res = await api('/auth/verify-otp', { method: 'POST', body: { phone: state.phone, otp: $('code').value.trim() } });
     if (!['admin', 'manager'].includes(res.user.role)) {
-      $('auth-msg').textContent = 'The dashboard is for company admins and branch managers. Staff use the Haazri app.';
+      $('auth-msg').textContent = 'The dashboard is for company admins and managers. Staff use the Haazri app.';
       return;
     }
     localStorage.setItem(TOKEN_KEY, res.token);
@@ -172,7 +182,7 @@ $('sign-out').addEventListener('click', () => signOut());
 async function start() {
   try {
     const user = await api('/auth/profile');
-    if (!['admin', 'manager'].includes(user.role)) return signOut('The dashboard is for company admins and branch managers.');
+    if (!['admin', 'manager'].includes(user.role)) return signOut('The dashboard is for company admins and managers.');
     state.user = user;
     state.company = await api('/company');
     state.shifts = (await api('/shifts').catch(() => ({ shifts: [] }))).shifts;
@@ -186,13 +196,15 @@ async function start() {
   $('app').classList.remove('hidden');
   $('company-name').textContent = state.company.name;
   $('user-name').textContent = state.user.name;
-  $('user-role').textContent = isManager() ? 'Branch manager' : 'Admin';
+  $('user-role').textContent = isManager() ? 'Manager' : 'Admin';
   $('clients-tab').classList.toggle('hidden', !state.user.platformAdmin);
-  // Branch managers: their branch's Today, Monthly sheet, Requests and Staff (read-only). No salary or settings.
-  for (const v of ['salary', 'settings']) document.querySelector(`.tab[data-view=${v}]`).classList.toggle('hidden', isManager());
-  if (isManager()) $('company-name').textContent = `${state.company.name} · ${state.myBranch ? state.myBranch.name : 'no branch yet'}`;
+  // Managers: their team's Today, Monthly sheet, Requests and Staff, and what their rights allow. Never settings;
+  // salary only with the pay right.
+  const hiddenFor = (v) => isManager() && (v === 'settings' || (v === 'salary' && !can('pay')));
+  for (const v of ['salary', 'settings']) document.querySelector(`.tab[data-view=${v}]`).classList.toggle('hidden', hiddenFor(v));
+  if (isManager()) $('company-name').textContent = `${state.company.name} · ${teamLabel()}`;
   const fromHash = location.hash.slice(1);
-  const allowed = (v) => VIEWS[v] && (v !== 'clients' || state.user.platformAdmin) && !(isManager() && ['salary', 'settings'].includes(v));
+  const allowed = (v) => VIEWS[v] && (v !== 'clients' || state.user.platformAdmin) && !hiddenFor(v);
   show(allowed(fromHash) ? fromHash : 'today');
   refreshLeaveBadge();
 }
@@ -233,7 +245,7 @@ async function viewToday(root, date = istToday()) {
       h('span', {}, `${data.faceErrors === 1 ? '1 person was' : `${data.faceErrors} people were`} let through without a face check because Amazon's face service refused the request. Check the AWS account (plan and permissions), or ask support@tarahutaibuilds.com.`)))
     : null;
   if (!data.staff.length) {
-    return body.replaceChildren(chips, h('div', { class: 'card empty' }, isManager() && !state.myBranch ? 'You are a branch manager without a branch yet. Ask your owner to assign your branch first.' : state.branch || isManager() ? 'Nobody in this branch yet. Choose a branch for each person in Staff → Edit.' : s.off ? 'Weekly off.' : 'No staff yet. Add people in the Staff tab.'));
+    return body.replaceChildren(chips, h('div', { class: 'card empty' }, isManager() ? 'Nobody in your team yet. Ask your owner to choose your team (Staff → Edit you → Team).' : state.branch ? 'Nobody in this branch yet. Choose a branch for each person in Staff → Edit.' : s.off ? 'Weekly off.' : 'No staff yet. Add people in the Staff tab.'));
   }
   const order = { late: 0, half: 1, present: 2, pending: 3, absent: 4, leave: 5, holiday: 6, off: 7 };
   const rows = [...data.staff].sort((a, b) => (order[a.status] - order[b.status]) || a.name.localeCompare(b.name)).map((p) => {
@@ -415,13 +427,14 @@ async function viewLeave(root) {
     h('td', {}, h('div', { class: 'actions' }, actions)));
   const table = (rows, empty) => (rows.length ? h('div', { class: 'card scroll' }, h('table', {}, h('tbody', {}, rows))) : h('div', { class: 'card empty' }, empty));
 
-  const fixPending = table(fixes.pending.map((r) => fixRow(r, [
+  const ownerDecides = h('small', { class: 'muted' }, 'Your owner decides');
+  const fixPending = table(fixes.pending.map((r) => fixRow(r, !can('approve') ? ownerDecides.cloneNode(true) : [
     h('button', { class: 'btn small', onclick: () => decideFix(r, true) }, 'Approve'),
     h('button', { class: 'btn ghost small', onclick: () => decideFix(r, false) }, 'Reject')])), 'No corrections waiting.');
-  const pending = table(data.pending.map((r) => row(r, [
+  const pending = table(data.pending.map((r) => row(r, !can('approve') ? ownerDecides.cloneNode(true) : [
     h('button', { class: 'btn small', onclick: () => decide(r, true) }, 'Approve'),
     h('button', { class: 'btn ghost small', onclick: () => decide(r, false) }, 'Reject')])), 'No leave requests waiting.');
-  const recent = table(data.recent.map((r) => row(r,
+  const recent = table(data.recent.map((r) => row(r, !can('approve') ? null :
     r.status === 'approved' ? h('button', { class: 'btn ghost small', onclick: () => confirm(`Withdraw approval for ${r.staffName}'s leave (${leaveDates(r)})?`) && decide(r, false) }, 'Withdraw')
       : r.status === 'rejected' ? h('button', { class: 'btn ghost small', onclick: () => decide(r, true) }, 'Approve') : null)), 'Nothing yet.');
   const fixRecent = table(fixes.recent.map((r) => fixRow(r, null)), 'Nothing yet.');
@@ -462,8 +475,9 @@ async function viewSalary(root, month = istMonth()) {
   status.replaceWith(closed ? h('span', { class: 'pill closed' }, 'Closed') : data.inProgress ? h('span', { class: 'pill pending' }, 'In progress') : h('span', { class: 'pill open' }, 'Open'));
   if (!data.staff.length) return body.replaceChildren(h('div', { class: 'card empty' }, 'No staff yet.'));
 
-  // Close / reopen bar
-  const bar = closed
+  // Close / reopen bar (admins only; a manager with the pay right just sees their team's figures)
+  const bar = isManager() ? h('div', { class: 'close-bar' }, h('div', {}, h('b', {}, `Pay for ${teamLabel()}`), h('span', {}, 'Only your owner can add advances, close the month or make payslips.')))
+    : closed
     ? h('div', { class: 'close-bar closed' },
       h('div', {}, h('b', {}, `${monthLabel(data.month)} is closed`),
         h('span', {}, `Closed${data.closed.by ? ` by ${data.closed.by}` : ''} on ${whenText(data.closed.at)}. These figures are saved and won't change, even if pay, shifts or settings change later.`)),
@@ -483,12 +497,12 @@ async function viewSalary(root, month = istMonth()) {
     data.missing ? chip(data.missing, 'Pay not set', 'abs') : null);
 
   const rows = data.staff.map((p) => {
-    const setPay = closed ? null : h('button', { class: 'btn ghost small', onclick: async () => {
+    const setPay = closed || (isManager() && !can('staff')) ? null : h('button', { class: 'btn ghost small', onclick: async () => {
       const full = await api(`/staff/${p.id}`).catch(() => null);
       if (full) staffForm(full, reload);
     } }, p.missing ? 'Set pay' : 'Edit pay');
-    const adjust = h('button', { class: 'btn ghost small', onclick: () => adjustmentsForm(p, data, reload) }, closed ? 'Details' : 'Adjust');
-    const slip = p.missing ? null : h('button', { class: 'btn ghost small', onclick: () => payslipForm(p, data) }, 'Payslip');
+    const adjust = isManager() ? null : h('button', { class: 'btn ghost small', onclick: () => adjustmentsForm(p, data, reload) }, closed ? 'Details' : 'Adjust');
+    const slip = p.missing || isManager() ? null : h('button', { class: 'btn ghost small', onclick: () => payslipForm(p, data) }, 'Payslip');
     const cut = [p.half ? `${plural(p.half, 'half day')}` : null, p.absent ? `${plural(p.absent, 'absent day')}` : null, p.unpaidLeave ? `${p.unpaidLeave} unpaid leave` : null,
       p.lateCutDays ? `${halfDays(p.lateCutDays)} for ${p.late} late marks` : null].filter(Boolean).join(', ');
     const adjTotal = p.adjustmentTotal ?? 0;
@@ -654,10 +668,11 @@ async function viewStaff(root, showOff = false) {
   const toggle = h('label', { class: 'legend', style: 'margin:0' }, h('input', { type: 'checkbox', checked: showOff, onchange: (e) => viewStaff(root, e.target.checked) }), ' Show switched-off staff');
   const body = h('div');
   root.replaceChildren(h('div', { class: 'view-head' }, h('h2', {}, 'Staff'), h('div', { class: 'spacer' }), toggle, branchPicker(() => viewStaff(root, showOff)),
-    isManager() ? null : h('button', { class: 'btn small', onclick: () => staffForm(null, () => viewStaff(root, showOff)) }, '+ Add staff')), body);
+    can('staff') ? h('button', { class: 'btn small', onclick: () => staffForm(null, () => viewStaff(root, showOff), data?.staff) }, '+ Add staff') : null), body);
   loading(body);
   let data;
   try { data = await api(`/staff${showOff ? '?include=inactive' : ''}`); } catch (err) { return failed(body, err); }
+  const managers = new Map(data.staff.filter((x) => x.role === 'manager' || x.role === 'admin').map((x) => [x.id, x.name]));
   if (!data.staff.length) return body.replaceChildren(h('div', { class: 'card empty' }, 'No staff yet. Click "+ Add staff" to add your first person.'));
   const shown = data.staff.filter(inBranch);
   if (!shown.length) return body.replaceChildren(h('div', { class: 'card empty' }, 'Nobody in this branch yet. Click Edit next to a person to choose their branch.'));
@@ -669,11 +684,12 @@ async function viewStaff(root, showOff = false) {
     h('td', {}, !s.active ? h('span', { class: 'pill inactive' }, 'Switched off') : s.role === 'admin' ? h('span', { class: 'pill admin' }, 'Admin') : s.role === 'manager' ? h('span', { class: 'pill admin' }, 'Manager') : h('span', { class: 'pill present' }, 'Staff'),
       s.locationFree && state.company.office ? h('small', { class: 'tag', title: 'Can check in away from the office' }, 'Anywhere') : null,
       s.shiftId ? h('small', { class: 'tag' }, state.shifts.find((x) => x.id === s.shiftId)?.name || 'Shift') : null,
-      s.branchId && !state.branch ? h('small', { class: 'tag' }, branchName(s.branchId) || 'Branch') : null),
+      s.branchId && !state.branch && branchName(s.branchId) ? h('small', { class: 'tag' }, branchName(s.branchId)) : null,
+      s.reportsTo && managers.get(s.reportsTo) && !isManager() ? h('small', { class: 'tag', title: 'Reports to' }, `→ ${managers.get(s.reportsTo)}`) : null),
     h('td', { class: 'hide-sm' }, s.lastLoginAt ? new Date(s.lastLoginAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Never'),
-    h('td', {}, isManager() ? null : h('div', { class: 'actions' },
-      h('button', { class: 'btn ghost small', onclick: () => staffForm(s, () => viewStaff(root, showOff)) }, 'Edit'),
-      s.active && s.id !== state.user.id ? h('button', { class: 'btn ghost small', onclick: () => resendInvite(s) }, 'Send invite') : null,
+    h('td', {}, isManager() && (!can('staff') || s.role !== 'staff' || s.id === state.user.id) ? null : h('div', { class: 'actions' },
+      h('button', { class: 'btn ghost small', onclick: () => staffForm(s, () => viewStaff(root, showOff), data.staff) }, 'Edit'),
+      s.active && s.id !== state.user.id && !isManager() ? h('button', { class: 'btn ghost small', onclick: () => resendInvite(s) }, 'Send invite') : null,
       s.id !== state.user.id ? h('button', { class: 'btn ghost small', onclick: () => setActive(s, !s.active, () => viewStaff(root, showOff)) }, s.active ? 'Switch off' : 'Switch on') : null)),
   ));
   body.replaceChildren(h('div', { class: 'card scroll' }, h('table', {},
@@ -681,8 +697,30 @@ async function viewStaff(root, showOff = false) {
     h('tbody', {}, rows))));
 }
 
-function staffForm(s, onDone) {
+async function staffForm(s, onDone, all) {
   const isNew = !s;
+  const admin = !isManager();
+  if (admin && !all) all = (await api('/staff').catch(() => ({ staff: [] }))).staff;
+  const others = (all || []).filter((x) => x.active && x.id !== s?.id);
+  const leads = others.filter((x) => x.role === 'manager' || x.role === 'admin');
+  const teamPick = others.filter((x) => x.role !== 'admin');
+  const rights = s?.managerRights ?? DEFAULT_RIGHTS;
+  // Shown for one role only: "Reports to" for staff; team and rights for a manager.
+  const staffOnly = h('div', {}, leads.length ? h('label', { class: 'field' }, h('span', {}, 'Reports to'),
+    h('select', { name: 'reportsTo' }, h('option', { value: '', selected: !s?.reportsTo }, 'Nobody in particular (admins see everyone)'),
+      leads.map((m) => h('option', { value: m.id, selected: s?.reportsTo === m.id }, `${m.name}${m.role === 'admin' ? ' (admin)' : ''}`))),
+    h('small', {}, 'Their manager sees their attendance and gets their leave requests.')) : null);
+  const managerOnly = h('div', { class: 'mgr-box' },
+    h('h4', {}, 'Their team'),
+    state.branches.length ? h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'teamWholeBranch', checked: s?.teamWholeBranch !== false }),
+      h('span', {}, h('b', {}, 'Everyone in their branch'), h('small', {}, 'Choose their branch below. Untick to lead only the people ticked here.'))) : null,
+    teamPick.length ? h('div', { class: 'pick-list' }, teamPick.map((x) => h('label', { class: 'pick' },
+      h('input', { type: 'checkbox', name: 'team', value: x.id, checked: !!s && x.reportsTo === s.id }),
+      h('span', {}, x.name, h('small', {}, [x.designation, branchName(x.branchId)].filter(Boolean).join(' · ')))))) : h('p', { class: 'hint' }, 'Add your staff first, then pick who this manager leads.'),
+    h('h4', {}, 'What they can do'),
+    h('p', { class: 'hint' }, 'They always see their team’s Today, Monthly sheet, requests and staff list. Never settings.'),
+    Object.entries(RIGHT_LABELS).map(([k, [label, hint]]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'right', value: k, checked: rights.includes(k) }),
+      h('span', {}, h('b', {}, label), h('small', {}, hint)))));
   const f = (label, name, value = '', attrs = {}) => h('label', { class: 'field' }, h('span', {}, label), h('input', { name, value: value ?? '', ...attrs }));
   const msg = h('p', { class: 'msg' });
   const form = h('form', {},
@@ -691,19 +729,21 @@ function staffForm(s, onDone) {
       f('Phone *', 'phone', s?.phone, { required: true, inputmode: 'numeric', maxlength: 14 }),
       f('Email * (sign-in codes go here)', 'email', s?.email, { required: true, type: 'email' })),
     h('div', { class: 'row2' }, f('Designation', 'designation', s?.designation), f('Department', 'department', s?.department)),
-    h('div', { class: 'row2' },
+    admin || can('pay') ? h('div', { class: 'row2' },
       h('label', { class: 'field' }, h('span', {}, 'Pay type'),
         h('select', { name: 'salaryType' }, h('option', { value: '', selected: !s?.salaryType }, 'Not set'),
           Object.entries(PAY_TYPES).map(([k, v]) => h('option', { value: k, selected: s?.salaryType === k }, v)))),
-      f('Salary (₹)', 'salary', s?.salary ?? '', { type: 'number', min: 0, step: 'any', inputmode: 'decimal', placeholder: 'Amount' })),
-    h('label', { class: 'field' }, h('span', {}, 'Role'),
-      h('select', { name: 'role' }, h('option', { value: 'staff', selected: !s || s.role === 'staff' }, 'Staff (uses the app)'),
-        state.branches.length ? h('option', { value: 'manager', selected: s?.role === 'manager' }, 'Branch manager (their branch only, no salary or settings)') : null,
-        h('option', { value: 'admin', selected: s?.role === 'admin' }, 'Admin (app + this dashboard)'))),
+      f('Salary (₹)', 'salary', s?.salary ?? '', { type: 'number', min: 0, step: 'any', inputmode: 'decimal', placeholder: 'Amount' })) : null,
+    admin ? h('label', { class: 'field' }, h('span', {}, 'Role'),
+      h('select', { name: 'role', onchange: (e) => roleShown(e.target.value) }, h('option', { value: 'staff', selected: !s || s.role === 'staff' }, 'Staff (uses the app)'),
+        h('option', { value: 'manager', selected: s?.role === 'manager' }, 'Manager (their team only, with the rights you tick)'),
+        h('option', { value: 'admin', selected: s?.role === 'admin' }, 'Admin (app + this dashboard, everything)'))) : null,
+    admin ? staffOnly : null,
+    admin ? managerOnly : null,
     h('label', { class: 'field' }, h('span', {}, 'Shift'),
       h('select', { name: 'shiftId' }, h('option', { value: '', selected: !s?.shiftId }, `Company default (late after ${minutesToHHMM(state.company.lateAfterMinutes)})`),
         state.shifts.map((sh) => h('option', { value: sh.id, selected: s?.shiftId === sh.id }, `${sh.name} · ${sh.start}–${sh.end}`)))),
-    state.branches.length ? h('label', { class: 'field' }, h('span', {}, 'Branch'),
+    admin && state.branches.length ? h('label', { class: 'field' }, h('span', {}, 'Branch'),
       h('select', { name: 'branchId' }, h('option', { value: '', selected: !(s ? s.branchId : state.branch && state.branch !== 'none') }, 'No branch'),
         state.branches.map((b) => h('option', { value: b.id, selected: s ? s.branchId === b.id : state.branch === b.id }, b.name)))) : null,
     h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'locationFree', checked: !!s?.locationFree }),
@@ -720,10 +760,22 @@ function staffForm(s, onDone) {
     h('div', { class: 'foot' }, h('button', { class: 'btn ghost', type: 'button', onclick: closeModal }, 'Cancel'),
       h('button', { class: 'btn', type: 'submit' }, isNew ? 'Add and send invite' : 'Save')),
   );
+  const roleShown = (role) => { staffOnly.classList.toggle('hidden', role !== 'staff'); managerOnly.classList.toggle('hidden', role !== 'manager'); };
+  roleShown(s?.role || 'staff');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = e.submitter; btn.disabled = true; msg.textContent = '';
-    const body = { ...Object.fromEntries(new FormData(form)), locationFree: form.elements.locationFree.checked };
+    const fd = new FormData(form);
+    const body = { ...Object.fromEntries(fd), locationFree: form.elements.locationFree.checked };
+    delete body.team; delete body.right; delete body.teamWholeBranch;
+    if (admin) {
+      if (body.role === 'manager') {
+        body.team = fd.getAll('team');
+        body.managerRights = fd.getAll('right');
+        body.teamWholeBranch = state.branches.length ? !!form.elements.teamWholeBranch?.checked : false;
+        body.reportsTo = null;
+      } else if (body.role !== 'staff') body.reportsTo = null;
+    }
     try {
       const res = isNew ? await api('/staff', { method: 'POST', body }) : await api(`/staff/${s.id}`, { method: 'PATCH', body });
       closeModal();
