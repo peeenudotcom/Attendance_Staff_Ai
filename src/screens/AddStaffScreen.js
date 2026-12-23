@@ -5,7 +5,7 @@ import { useLang, fmtDayYear } from '../i18n';
 import '../i18n/strings/staff';
 import { staffAPI, companyAPI, branchesAPI } from '../services/api';
 import {
-  Screen, AppHeader, Field, ChoiceRow, Button, SectionTitle, Subtle, Divider, Card, BranchPicker, T,
+  Screen, AppHeader, Field, ChoiceRow, Button, SectionTitle, Subtle, Divider, Card, BranchPicker, InfoRow, Avatar, T,
 } from '../ui';
 
 import { can } from '../utils/rights';
@@ -22,6 +22,7 @@ const formOf = (p) => ({
   salary: p?.salary == null ? '' : String(p.salary),
   role: ['admin', 'manager'].includes(p?.role) ? p.role : 'staff',
   locationFree: !!p?.locationFree,
+  noAttendance: !!p?.noAttendance,
   branchId: p?.branchId || '',
 });
 
@@ -34,7 +35,7 @@ export default function AddStaffScreen({ navigation, route }) {
   const [f, setF] = useState(() => ({ ...formOf(route?.params?.staff), ...(route?.params?.staff ? {} : { branchId: route?.params?.branchId || '' }) }));
   const [branches, setBranches] = useState(route?.params?.branches || []);
   const [saving, setSaving] = useState(false);
-  const [busy, setBusy] = useState(null); // 'active' | 'invite' | 'face'
+  const [busy, setBusy] = useState(null); // 'active' | 'invite' | 'face' | 'code'
   const [faceMatch, setFaceMatch] = useState(false);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
 
@@ -60,7 +61,7 @@ export default function AddStaffScreen({ navigation, route }) {
     const email = f.email.trim();
     if (!name) return Alert.alert(t('staff.required'), t('staff.needName'));
     if (phone.replace(/\D/g, '').length < 10) return Alert.alert(t('staff.required'), t('staff.needPhone'));
-    if (!editing && !EMAIL_RE.test(email)) return Alert.alert(t('staff.required'), t('staff.needEmail'));
+    if (!editing && email && !EMAIL_RE.test(email)) return Alert.alert(t('staff.required'), t('staff.needEmail')); // email is optional
     if (editing && email && email !== (person.email || '') && !EMAIL_RE.test(email)) return Alert.alert(t('staff.required'), t('staff.needEmail'));
 
     const data = {
@@ -70,6 +71,7 @@ export default function AddStaffScreen({ navigation, route }) {
       ...(showPay ? { salaryType: f.salaryType || null, salary: f.salary.trim() ? Number(f.salary.trim()) : null } : {}),
       ...(admin ? { role: f.role } : {}),
       ...(admin && f.branchId ? { branchId: f.branchId } : {}),
+      ...(admin ? { noAttendance: !!f.noAttendance } : {}),
     };
 
     setSaving(true);
@@ -78,7 +80,7 @@ export default function AddStaffScreen({ navigation, route }) {
         const res = await staffAPI.create(data);
         Alert.alert(
           t('staff.addedTitle'),
-          t(res?.invited === false ? 'staff.addedNoEmailMsg' : 'staff.addedMsg', { name, phone, email }),
+          t(res?.invited === null || !email ? 'staff.addedWaOnly' : res?.invited === false ? 'staff.addedNoEmailMsg' : 'staff.addedMsg', { name, phone, email }),
           [{ text: t('common.ok'), onPress: () => navigation.goBack() }],
         );
         return;
@@ -89,7 +91,7 @@ export default function AddStaffScreen({ navigation, route }) {
       const changed = {};
       for (const k of Object.keys(after)) {
         if (after[k] === before[k]) continue;
-        if (!admin && ['role', 'branchId'].includes(k)) continue;
+        if (!admin && ['role', 'branchId', 'noAttendance'].includes(k)) continue;
         if (!showPay && ['salary', 'salaryType'].includes(k)) continue;
         if (k === 'salary') changed.salary = data.salary;
         else if (k === 'salaryType') changed.salaryType = data.salaryType;
@@ -127,6 +129,13 @@ export default function AddStaffScreen({ navigation, route }) {
     ]);
   };
 
+  // A one-time code read out in person, for someone who gets no WhatsApp or email code.
+  const giveCode = () => Alert.alert(t('staff.signInCodeQ', { name: person.name }), t('staff.signInCodeMsg'), [
+    { text: t('common.back'), style: 'cancel' },
+    { text: t('staff.signInCode'), onPress: () => run('code', () => staffAPI.signInCode(person.id),
+      (r) => Alert.alert(t('staff.signInCodeTitle', { name: person.name }), t('staff.signInCodeShow', { code: r.code, minutes: r.validMinutes }))) },
+  ]);
+
   const invite = () => run('invite', () => staffAPI.invite(person.id),
     () => Alert.alert(t('staff.inviteSent'), t('staff.inviteSentMsg', { email: person.email })));
 
@@ -155,7 +164,8 @@ export default function AddStaffScreen({ navigation, route }) {
   const faceDate = person?.faceSavedAt ? String(person.faceSavedAt).slice(0, 10) : null;
 
   return (
-    <Screen keyboard header={<AppHeader title={editing ? person.name : t('staff.addTitle')} subtitle={subtitle} onBack={() => navigation.goBack()} />}>
+    <Screen keyboard header={<AppHeader title={editing ? person.name : t('staff.addTitle')} subtitle={subtitle} onBack={() => navigation.goBack()}
+      right={editing && person.photoUrl ? <Avatar name={person.name || ''} size={56} uri={person.photoUrl} style={{ borderWidth: 2, borderColor: T.white }} /> : null} />}>
       {deleted ? <Card tone="red" style={{ marginBottom: 20 }}><Text style={st.note}>{t('staff.deletedNote')}</Text></Card> : null}
       {!canEdit ? <Card tone="yellow" style={{ marginBottom: 20 }}><Text style={st.note}>{t('staff.readOnly')}</Text></Card> : null}
       {editing && !person.active && !locked ? <Card tone="yellow" style={{ marginBottom: 20 }}><Text style={st.note}>{t('staff.switchedOffNote')}</Text></Card> : null}
@@ -213,8 +223,38 @@ export default function AddStaffScreen({ navigation, route }) {
         </View>
       ) : null}
 
+      {admin ? (
+        <View style={st.switchRow}>
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <Text style={st.switchLabel}>{t('staff.noAttendance')}</Text>
+            <Subtle style={{ marginTop: 2 }}>{t('staff.noAttendanceNote')}</Subtle>
+          </View>
+          <Switch value={!!f.noAttendance} onValueChange={set('noAttendance')} disabled={locked}
+            trackColor={{ true: T.navy, false: T.line }} thumbColor="#fff" ios_backgroundColor={T.line} />
+        </View>
+      ) : null}
+
       {!locked ? (
         <Button title={editing ? t('staff.saveBtn') : t('staff.addBtn')} onPress={save} busy={saving} style={{ marginTop: 24 }} />
+      ) : null}
+
+      {editing ? (
+        <>
+          <Divider style={{ marginVertical: 22 }} />
+          <SectionTitle style={{ marginBottom: 4 }}>{t('staff.personal')}</SectionTitle>
+          <Subtle style={{ marginBottom: 8 }}>{t('staff.personalNote')}</Subtle>
+          <InfoRow label={t('staff.birthDate')} value={person.birthDate ? fmtDayYear(t, person.birthDate) : t('staff.notGiven')} />
+          <InfoRow label={t('staff.homeAddress')} value={person.homeAddress || t('staff.notGiven')} />
+          <InfoRow label={t('staff.emergency')} value={[person.emergencyName, person.emergencyPhone].filter(Boolean).join(' · ') || t('staff.notGiven')} last={!showPay} />
+          {showPay ? (
+            <>
+              {person.bankChangedAt ? <Card tone="yellow" style={{ marginVertical: 10 }}><Text style={st.note}>{t('staff.bankChanged', { date: fmtDayYear(t, String(person.bankChangedAt).slice(0, 10)) })}</Text></Card> : null}
+              <InfoRow label={t('staff.bank')} value={[person.bankHolder, person.bankAccount].filter(Boolean).join(' · ') || t('staff.notGiven')} />
+              <InfoRow label={t('staff.bankIfsc')} value={[person.bankIfsc, person.bankName].filter(Boolean).join(' · ') || t('staff.notGiven')} />
+              <InfoRow label={t('staff.upi')} value={person.upi || t('staff.notGiven')} last />
+            </>
+          ) : null}
+        </>
       ) : null}
 
       {editing && !locked && faceMatch && faceDate ? (
@@ -226,9 +266,20 @@ export default function AddStaffScreen({ navigation, route }) {
         </>
       ) : null}
 
+      {/* Any manager can give a sign-in code to staff in their team (they can only open their own team), even without the staff right. */}
+      {editing && !deleted && !isMe && locked && person.active && person.role === 'staff' && user?.role === 'manager' ? (
+        <>
+          <Divider style={{ marginVertical: 22 }} />
+          <Button title={t('staff.signInCode')} icon="key" variant="outline" onPress={giveCode} busy={busy === 'code'} disabled={!!busy} />
+        </>
+      ) : null}
+
       {editing && !locked && !isMe ? (
         <>
           <Divider style={{ marginVertical: 22 }} />
+          {person.active && (admin || person.role === 'staff') ? (
+            <Button title={t('staff.signInCode')} icon="key" variant="outline" onPress={giveCode} busy={busy === 'code'} disabled={!!busy} style={{ marginBottom: 12 }} />
+          ) : null}
           {admin && person.active && person.email ? (
             <Button title={t('staff.inviteAgain')} icon="send" variant="outline" onPress={invite} busy={busy === 'invite'} disabled={!!busy} style={{ marginBottom: 12 }} />
           ) : null}

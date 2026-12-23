@@ -1,13 +1,14 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { View, Alert } from 'react-native';
+import { View, Text, StyleSheet, Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
-import { leaveAPI, correctionsAPI, staffAPI } from '../services/api';
+import { leaveAPI, correctionsAPI, staffAPI, phoneChangesAPI } from '../services/api';
+import { can } from '../utils/rights';
 import { useRequestsCount } from '../navigation/AppNavigator';
 import { useLang, fmtDay } from '../i18n';
 import '../i18n/strings/requests';
 import '../i18n/strings/corrections';
-import { Screen, AppHeader, Segmented, ListRow, Avatar, Chip, SectionTitle, Empty, Loading } from '../ui';
+import { Screen, AppHeader, Segmented, ListRow, Avatar, Chip, SectionTitle, Empty, Loading, Button, Subtle, T } from '../ui';
 import { MyLeave, LeavePicker, useLeaveForm, leaveDates, daysText, STATUS_TONE } from './LeaveScreen';
 
 // Requests (admin tab): leave and attendance corrections waiting for a decision, the ones decided lately, and the
@@ -33,14 +34,18 @@ export default function RequestsScreen({ navigation, route }) {
   const [tab, setTab] = useState('review');
   const [pending, setPending] = useState([]);
   const [earlier, setEarlier] = useState([]);
+  const [phones, setPhones] = useState([]); // sign-in number changes waiting for approval
+  const [phoneBusy, setPhoneBusy] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [leave, corr, people] = await Promise.all([
+      const [leave, corr, people, ph] = await Promise.all([
         leaveAPI.company(), correctionsAPI.company(), staffAPI.list(true).catch(() => null),
+        phoneChangesAPI.list().catch(() => null), // older servers: no phone changes
       ]);
+      setPhones(ph?.pending || []);
       // Job titles for the review screen (best effort: the request lists don't carry them).
       const byId = new Map(); const byName = new Map();
       for (const p of people?.staff || []) { byId.set(p.id, p.designation); byName.set(p.name, p.designation); }
@@ -65,6 +70,23 @@ export default function RequestsScreen({ navigation, route }) {
     setRefreshing(true); load(); refreshCount();
   };
   const open = (it) => navigation.navigate('ReviewRequest', { kind: it.kind, request: it.request });
+  const mayDecide = can(user, 'approve');
+  const decidePhone = async (r, approve) => {
+    setPhoneBusy(`${r.id}-${approve}`);
+    try {
+      await phoneChangesAPI.decide(r.id, approve);
+      load(); refreshCount();
+    } catch (e) {
+      Alert.alert(t('requests.couldNotDecide'), e.message);
+    } finally {
+      setPhoneBusy(null);
+    }
+  };
+  const approvePhone = (r) => Alert.alert(t('requests.phoneApproveTitle', { name: r.staffName }), t('requests.phoneApproveBody', { phone: r.newPhone }), [
+    { text: t('common.cancel'), style: 'cancel' },
+    { text: t('requests.approve'), onPress: () => decidePhone(r, true) },
+  ]);
+  const askedOn = (iso) => (iso ? fmtDay(t, String(iso).slice(0, 10)) : '');
   const asPage = route?.name === 'Leave'; // opened from a notification (stack screen, no tab bar)
   const toReviewCount = loading ? count : pending.length;
 
@@ -89,6 +111,26 @@ export default function RequestsScreen({ navigation, route }) {
       )}>
       {tab === 'mine' ? <MyLeave navigation={navigation} form={leaveForm} /> : (
         <View>
+          {phones.length > 0 && (
+            <View style={{ marginBottom: 24 }}>
+              <SectionTitle>{t('requests.phoneChanges')}</SectionTitle>
+              {phones.map((r, i) => (
+                <View key={r.id} style={[st.phone, i < phones.length - 1 && st.phoneLine]}>
+                  <ListRow last left={<Avatar name={r.staffName || ''} />} title={r.staffName}
+                    subtitle={`${r.oldPhone} → ${r.newPhone}`}
+                    below={<Text style={st.phoneSub}>{t('requests.phoneAsked', { date: askedOn(r.askedAt) })}</Text>} />
+                  {mayDecide ? (
+                    <View style={st.phoneBtns}>
+                      <Button title={t('requests.approve')} icon="check" small style={{ flex: 1 }}
+                        busy={phoneBusy === `${r.id}-true`} disabled={!!phoneBusy} onPress={() => approvePhone(r)} />
+                      <Button title={t('requests.reject')} icon="x" variant="danger" small style={{ flex: 1 }}
+                        busy={phoneBusy === `${r.id}-false`} disabled={!!phoneBusy} onPress={() => decidePhone(r, false)} />
+                    </View>
+                  ) : <Subtle style={{ marginTop: 4 }}>{t('requests.ownerDecides')}</Subtle>}
+                </View>
+              ))}
+            </View>
+          )}
           <SectionTitle>{t('requests.toReview')}</SectionTitle>
           {loading ? <Loading /> : null}
           {!loading && pending.length === 0 ? <Empty>{t('requests.nothingToReview')}</Empty> : null}
@@ -119,3 +161,10 @@ export default function RequestsScreen({ navigation, route }) {
     </Screen>
   );
 }
+
+const st = StyleSheet.create({
+  phone: { paddingBottom: 14 },
+  phoneLine: { borderBottomWidth: 1, borderBottomColor: T.line, marginBottom: 6 },
+  phoneSub: { fontSize: 13, color: T.textMuted, marginTop: 4 },
+  phoneBtns: { flexDirection: 'row', gap: 10, marginTop: 4 },
+});

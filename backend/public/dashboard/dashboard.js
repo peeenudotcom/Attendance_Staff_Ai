@@ -1352,8 +1352,10 @@ async function viewAnnounce(root) {
 /** Uses the company's brand colour for the dashboard's accent (Haazri's colours otherwise). */
 function applyBrand(brand) {
   const root = document.documentElement.style;
-  if (brand?.color) { root.setProperty('--maroon', brand.color); root.setProperty('--maroon-dark', brand.color); root.setProperty('--on-accent', brand.onColor); }
-  else { root.removeProperty('--maroon'); root.removeProperty('--maroon-dark'); root.removeProperty('--on-accent'); }
+  // A light brand colour (dark text on it) is too faint for text and outlines on white: those use dark text instead.
+  const ink = brand?.color && brand.onColor === '#FFFFFF' ? brand.color : '#2A1418';
+  if (brand?.color) { root.setProperty('--maroon', brand.color); root.setProperty('--maroon-dark', brand.color); root.setProperty('--on-accent', brand.onColor); root.setProperty('--ink-accent', ink); }
+  else { for (const v of ['--maroon', '--maroon-dark', '--on-accent', '--ink-accent']) root.removeProperty(v); }
   const logo = document.querySelector('header img, .top img');
   if (logo) logo.src = brand?.logoUrl || '/logo.svg';
 }

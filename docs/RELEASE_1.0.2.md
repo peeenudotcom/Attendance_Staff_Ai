@@ -54,3 +54,35 @@ Short version (Google Play "Release notes", App Store "What's New in This Versio
 
 - Leave **QR required** off until everyone in that branch has 1.0.2.
 - Version 1.0.2 has its own instant-update channel (runtime 1.0.2): `eas update` fixes made after it is built reach it.
+
+## Also in 1.0.2: the users' feedback batch
+
+What's new text to add to the notes above:
+```
+• My details: add your photo, fix your name, change email or phone, add birthday, address, emergency contact, bank and UPI
+• Announcements from your company, with "Got it"
+• Correction requests: choose from a list, including "Other"
+• Your company's logo and colours (when your company turns it on)
+• Owners no longer need to mark attendance
+```
+
+Store data answers to update with this release (the app now collects more, optionally):
+- **Play Console → Haazri → Policy and programs → App content → Data safety → Edit**:
+  - Personal info: tick **Address** (home address) and **Other info** (date of birth, emergency contact).
+  - Financial info: tick **Other financial info** (bank account and UPI ID for salary).
+  - Photos and videos: **Photos** is already ticked (selfies); the profile photo is covered by it.
+  - For each: collected, not shared, required = no (optional), purpose **App functionality** and **Account management**.
+- **App Store Connect → Haazri → App Privacy → Edit**: add **Contact Info → Physical Address**, **Financial Info →
+  Other Financial Info**, **Sensitive Info**: no; **Other Data Types → Other Data** (date of birth, emergency contact).
+  All "Linked to the user", not used for tracking.
+- The privacy policy (https://haazri.tarahutaibuilds.com/privacy) is already updated with these.
+
+One-time set-ups for this batch:
+- **Android notifications:** follow `docs/ANDROID_PUSH.md` before making the Android build.
+- **Announcements on WhatsApp (optional):** in Meta WhatsApp Manager → Message templates → Create template:
+  category **Utility**, name `haazri_announcement`, language English, body:
+  `Message from {{1}}: {{2}}` (sample values: `Sharma Traders`, `The office is closed tomorrow because of the strike.`).
+  When Meta approves it, add Vercel env `WHATSAPP_ANNOUNCE_TEMPLATE` = `haazri_announcement` and redeploy. Until then
+  the "Also send on WhatsApp" box stays greyed out; everything else works.
+- **Branding:** switch it on for a company in the dashboard → Clients → Branding: on. Its admins then get
+  Settings → Branding.

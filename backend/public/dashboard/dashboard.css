@@ -8,7 +8,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
 button, input, select { font: inherit; color: inherit; }
-a { color: var(--maroon); }
+a { color: var(--ink-accent, var(--maroon)); }
 .hidden { display: none !important; }
 
 /* Sign in */
@@ -26,7 +26,7 @@ a.btn { text-decoration: none; }
 .btn:hover { background: var(--maroon-dark); }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn.block { width: 100%; padding: 12px; }
-.btn.ghost { background: transparent; color: var(--maroon); border-color: var(--line); }
+.btn.ghost { background: transparent; color: var(--ink-accent, var(--maroon)); border-color: var(--line); }
 .btn.ghost:hover { background: var(--soft); }
 .btn.small { padding: 6px 10px; font-size: 13px; border-radius: 8px; }
 .link-btn { background: none; border: 0; color: var(--maroon); cursor: pointer; padding: 6px; font-size: 14px; }
@@ -203,3 +203,4 @@ textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var
 .brand-preview { display: flex; align-items: center; gap: 16px; padding: 12px; border: 1px dashed var(--line); border-radius: 10px; margin: 8px 0; }
 .brand-preview img { max-height: 44px; max-width: 160px; }
 .btn { color: var(--on-accent, var(--cream)); }
+input[type="color"] { width: 72px; height: 44px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; }

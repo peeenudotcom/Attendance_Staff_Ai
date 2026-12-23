@@ -15,7 +15,7 @@ import '../i18n/strings/register';
 import '../i18n/strings/staff';
 import { useAuth } from '../context/AuthContext';
 import { useRequestsCount } from '../navigation/AppNavigator';
-import { attendanceAPI, companyAPI, holidaysAPI, leaveAPI, reportsAPI } from '../services/api';
+import { announcementsAPI, attendanceAPI, companyAPI, holidaysAPI, leaveAPI, reportsAPI } from '../services/api';
 import { scheduleReminders } from '../services/notifications';
 import { normalizeTime, TIME_KEYBOARD } from '../utils/time';
 
@@ -107,8 +107,20 @@ export default function RegisterScreen({ navigation, route }) {
       for (let d = r.from; d <= r.to; d = addDays(d, 1)) out.push(d);
       return out;
     });
-    scheduleReminders({ company, today: rec, leaveDates: [...leaveDates, ...(hols?.holidays || []).map((x) => x.date)], t: tRef.current });
+    scheduleReminders({ company, today: rec, leaveDates: [...leaveDates, ...(hols?.holidays || []).map((x) => x.date)], t: tRef.current, noAttendance: !!user?.noAttendance });
+  }, [user?.noAttendance]);
+
+  // The newest announcement not yet seen: a banner at the top of My day until they tap Got it.
+  const [notice, setNotice] = useState(null);
+  const loadNotice = useCallback(async () => {
+    const res = await announcementsAPI.list().catch(() => null);
+    if (res) setNotice((res.mine || []).find((a) => !a.read) || null);
   }, []);
+  const gotIt = async (a) => {
+    setNotice(null);
+    try { await announcementsAPI.read(a.id); } catch { /* shows again next time */ }
+    loadNotice();
+  };
 
   // Months the calendar shows: the chosen month, plus both ends of the week in week view.
   const meWeek = weekOf(meSel);
@@ -138,7 +150,7 @@ export default function RegisterScreen({ navigation, route }) {
   }, [t, teamBranch]);
 
   // Reload whenever the screen comes into view (e.g. back from checking in) and when the month / date changes.
-  useFocusEffect(useCallback(() => { if (mode === 'me') loadToday(); }, [mode, loadToday]));
+  useFocusEffect(useCallback(() => { if (mode === 'me') { loadToday(); loadNotice(); } }, [mode, loadToday, loadNotice]));
   useFocusEffect(useCallback(() => {
     if (mode !== 'me') return;
     neededKey.split(',').forEach((m) => loadMonth(m));
@@ -156,7 +168,7 @@ export default function RegisterScreen({ navigation, route }) {
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      if (mode === 'me') await Promise.all([loadToday(), ...neededMonths.map(loadMonth)]);
+      if (mode === 'me') await Promise.all([loadToday(), loadNotice(), ...neededMonths.map(loadMonth)]);
       else await Promise.all([loadTeam(teamDate), refreshCount()]);
     } finally {
       setRefreshing(false);
@@ -253,6 +265,9 @@ export default function RegisterScreen({ navigation, route }) {
             onSelect={pickMine}
             showList={showList}
             setShowList={setShowList}
+            noAttendance={!!user?.noAttendance}
+            notice={notice}
+            onGotIt={gotIt}
           />
         ) : (
           <TeamDay
@@ -363,13 +378,40 @@ function Legend({ t }) {
   );
 }
 
-function MyDay({ t, navigation, todayRec, month, error, onRetry, selected, onSelect, showList, setShowList }) {
+/** The newest unread announcement, with Got it and See all. */
+function NoticeCard({ t, notice, navigation, onGotIt }) {
+  return (
+    <Card tone="yellow" style={{ marginBottom: 18 }}>
+      <View style={st.noticeHead}>
+        <Icon name="volume-2" size={18} color={T.navyDeep} />
+        <Text style={st.noticeTitle}>{t('register.announcement')}</Text>
+      </View>
+      <Text style={st.noticeText}>{notice.message}</Text>
+      <Subtle style={{ marginTop: 6 }}>{t('register.fromOn', { from: notice.from || '', date: fmtDay(t, String(notice.createdAt).slice(0, 10)) })}</Subtle>
+      {notice.holidayDate ? <Chip label={t('common.holiday') + ': ' + fmtDay(t, notice.holidayDate)} tone="blue" icon="sun" style={{ marginTop: 10, alignSelf: 'flex-start' }} /> : null}
+      <View style={st.noticeActions}>
+        <Button title={t('register.gotIt')} icon="check" small onPress={() => onGotIt(notice)} style={{ flex: 1 }} />
+        <Button title={t('register.seeAll')} variant="outline" small onPress={() => navigation.navigate('Announcements')} style={{ flex: 1 }} />
+      </View>
+    </Card>
+  );
+}
+
+function MyDay({ t, navigation, todayRec, month, error, onRetry, selected, onSelect, showList, setShowList, noAttendance, notice, onGotIt }) {
   const totals = month?.totals;
   const days = month?.days || [];
   const sel = days.find((d) => d.date === selected);
   return (
     <View>
-      <TodayCard t={t} rec={todayRec} navigation={navigation} />
+      {notice ? <NoticeCard t={t} notice={notice} navigation={navigation} onGotIt={onGotIt} /> : null}
+      {noAttendance ? (
+        <Card style={{ marginBottom: 22 }}>
+          <View style={st.todayStatus}>
+            <Icon name="info" size={19} color={T.textMuted} />
+            <Text style={st.todayStatusText}>{t('register.noAttendanceNote')}</Text>
+          </View>
+        </Card>
+      ) : <TodayCard t={t} rec={todayRec} navigation={navigation} />}
       <Legend t={t} />
 
       {!month && !error && <Loading />}
@@ -564,7 +606,7 @@ function TeamDay({ t, date, data, error, onRetry, reqCount, onRequests, onOpen, 
             key={p.id}
             title={p.name}
             subtitle={[p.designation || p.department, p.shift].filter(Boolean).join(' · ')}
-            left={<Avatar name={p.name} />}
+            left={<Avatar name={p.name} uri={p.photoUrl} />}
             right={has(p.checkIn) ? <Text style={st.personTime}>{p.checkIn}</Text> : null}
             onPress={() => onOpen(p)}
             last={i === people.length - 1}
@@ -619,7 +661,7 @@ function PersonSheet({ t, person: p, date, office, mayEdit = true, onClose, onPh
         <View style={[st.sheet, { paddingBottom: insets.bottom + 20 }]}>
           <ScrollView contentContainerStyle={{ padding: T.pad }} bounces={false}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Avatar name={p.name} size={42} />
+              <Avatar name={p.name} size={42} uri={p.photoUrl} />
               <View style={{ flex: 1, marginLeft: 14 }}>
                 <Text style={st.sheetTitle} numberOfLines={1}>{p.name}</Text>
                 <Subtle>{fmtDayLong(t, date)}</Subtle>
@@ -752,6 +794,10 @@ function TimeForm({ t, visible, person, date, record, onClose, onSaved }) {
 }
 
 const st = StyleSheet.create({
+  noticeHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  noticeTitle: { fontSize: 13, fontWeight: '800', color: T.navyDeep, textTransform: 'uppercase', letterSpacing: 0.6 },
+  noticeText: { fontSize: 16, lineHeight: 22, color: T.text },
+  noticeActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
   navRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
   navBtn: { width: 40, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: T.onNavyGlass },
   navText: { color: T.onNavyMuted, fontSize: 14, fontWeight: '600' },

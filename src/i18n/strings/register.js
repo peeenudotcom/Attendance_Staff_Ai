@@ -3,6 +3,8 @@ import { registerStrings } from '../index';
 // Register tab: my day (today card, my month) and the admin's team day.
 registerStrings('register', {
   en: {
+    noAttendanceNote: "You don't mark attendance. Your owner can change this in Staff.",
+    announcement: 'Announcement', gotIt: 'Got it', seeAll: 'See all', fromOn: '{from} · {date}',
     myDay: 'My day', team: 'Team', myAttendance: 'My attendance',
     goodMorning: 'Good morning', goodAfternoon: 'Good afternoon', goodEvening: 'Good evening',
     notCheckedIn: "You haven't checked in yet", checkedInAt: 'Checked in at {time}', checkedOutAt: 'Checked out at {time}',
@@ -34,6 +36,8 @@ registerStrings('register', {
     reminderOutTitle: "Don't forget to check out", reminderOutBody: 'Tap to check out with Haazri.',
   },
   pa: {
+    noAttendanceNote: 'ਤੁਸੀਂ ਹਾਜ਼ਰੀ ਨਹੀਂ ਲਗਾਉਂਦੇ। ਤੁਹਾਡਾ ਮਾਲਕ ਇਸ ਨੂੰ ਸਟਾਫ਼ ਵਿੱਚ ਬਦਲ ਸਕਦਾ ਹੈ।',
+    announcement: 'ਐਲਾਨ', gotIt: 'ਸਮਝ ਗਿਆ', seeAll: 'ਸਾਰੇ ਦੇਖੋ', fromOn: '{from} · {date}',
     myDay: 'ਮੇਰਾ ਦਿਨ', team: 'ਟੀਮ', myAttendance: 'ਮੇਰੀ ਹਾਜ਼ਰੀ',
     goodMorning: 'ਸ਼ੁਭ ਸਵੇਰ', goodAfternoon: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ', goodEvening: 'ਸ਼ੁਭ ਸ਼ਾਮ',
     notCheckedIn: 'ਤੁਸੀਂ ਅਜੇ ਚੈੱਕ ਇਨ ਨਹੀਂ ਕੀਤਾ', checkedInAt: '{time} ਵਜੇ ਚੈੱਕ ਇਨ ਕੀਤਾ', checkedOutAt: '{time} ਵਜੇ ਚੈੱਕ ਆਊਟ ਕੀਤਾ',
@@ -65,6 +69,8 @@ registerStrings('register', {
     reminderOutTitle: 'ਚੈੱਕ ਆਊਟ ਕਰਨਾ ਨਾ ਭੁੱਲਣਾ', reminderOutBody: 'Haazri ਨਾਲ ਚੈੱਕ ਆਊਟ ਕਰਨ ਲਈ ਟੈਪ ਕਰੋ।',
   },
   hi: {
+    noAttendanceNote: 'आप हाज़िरी नहीं लगाते। आपके मालिक इसे स्टाफ़ में बदल सकते हैं।',
+    announcement: 'सूचना', gotIt: 'समझ गया', seeAll: 'सभी देखें', fromOn: '{from} · {date}',
     myDay: 'मेरा दिन', team: 'टीम', myAttendance: 'मेरी हाज़िरी',
     goodMorning: 'सुप्रभात', goodAfternoon: 'नमस्ते', goodEvening: 'शुभ संध्या',
     notCheckedIn: 'आपने अभी चेक इन नहीं किया', checkedInAt: '{time} बजे चेक इन किया', checkedOutAt: '{time} बजे चेक आउट किया',

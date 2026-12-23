@@ -119,7 +119,33 @@ export const staffAPI = {
   list: (includeInactive) => request(`/staff${includeInactive ? '?include=inactive' : ''}`),
   update: (id, data) => request(`/staff/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   invite: (id) => request(`/staff/${id}/invite`, { method: 'POST' }),
+  // a one-time sign-in code to read out to someone who gets no WhatsApp or email code
+  signInCode: (id) => request(`/staff/${id}/sign-in-code`, { method: 'POST' }),
   getAttendanceReport: (id, month) => request(`/staff/${id}/attendance?month=${month}`),
+};
+
+// You → My details: what staff change themselves. Email and phone need a code first (phone also the owner's approval).
+export const meAPI = {
+  details: () => request('/me/details'),
+  save: (data) => request('/me/details', { method: 'PATCH', body: JSON.stringify(data) }),
+  setPhoto: (photo) => request('/me/photo', { method: 'POST', body: JSON.stringify({ photo }) }),
+  removePhoto: () => request('/me/photo', { method: 'DELETE' }),
+  email: (data) => request('/me/email', { method: 'POST', body: JSON.stringify(data) }), // { email } sends a code, { email, code } saves
+  phone: (data) => request('/me/phone', { method: 'POST', body: JSON.stringify(data) }), // { phone } sends a WhatsApp code, { phone, code } asks
+  withdrawPhone: () => request('/me/phone', { method: 'DELETE' }),
+};
+
+// Phone number changes waiting for an admin or manager (Requests).
+export const phoneChangesAPI = {
+  list: () => request('/phone-changes'),
+  decide: (id, approve) => request(`/phone-changes/${id}/decide`, { method: 'POST', body: JSON.stringify({ approve }) }),
+};
+
+// Announcements: { mine } for everyone, plus { sent } with who has seen them for admins and managers.
+export const announcementsAPI = {
+  list: () => request('/announcements'),
+  send: (data) => request('/announcements', { method: 'POST', body: JSON.stringify(data) }),
+  read: (id) => request(`/announcements/${id}/read`, { method: 'POST' }),
 };
 
 export const callLogAPI = {

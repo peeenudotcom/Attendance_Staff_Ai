@@ -84,3 +84,29 @@ export const STATUS_COLOR = {
   present: T.green, late: T.amber, half: T.amber, absent: T.red, leave: T.blue, holiday: T.blue, off: T.textFaint,
   pending: T.textFaint, before: T.textFaint, left: T.textFaint,
 };
+
+/**
+ * Company branding (Settings → Branding in the dashboard, when switched on for the company): their colour replaces
+ * the gold accent and their logo replaces the "haazri" word in headers. Status colours never change.
+ * Must run before any screen is loaded (styles are made when a screen's file loads): App.js does that from the brand
+ * saved on the phone (src/services/brand.js), and restarts the app once when the company's brand changes.
+ */
+export const BRAND = { logoUrl: null, name: null, color: null };
+
+const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const mixWhite = (hex, amount) => `#${hexRgb(hex).map((c) => Math.round(c + (255 - c) * amount).toString(16).padStart(2, '0')).join('')}`;
+
+export function applyBrand(brand) {
+  BRAND.logoUrl = brand?.logoUrl || null;
+  BRAND.name = brand?.name || null;
+  BRAND.color = null;
+  if (!brand?.color || !/^#[0-9A-Fa-f]{6}$/.test(brand.color)) return;
+  BRAND.color = brand.color;
+  const [r, g, b] = hexRgb(brand.color);
+  Object.assign(T, {
+    yellow: brand.color,
+    onYellow: brand.onColor || '#1F1B16',
+    yellowSoft: mixWhite(brand.color, 0.86),
+    tabOn: `rgba(${r},${g},${b},0.28)`,
+  });
+}
