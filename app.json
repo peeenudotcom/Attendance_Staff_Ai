@@ -2,7 +2,7 @@
   "expo": {
     "name": "Haazri",
     "slug": "tarahut-attendance",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -61,7 +61,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Haazri uses the camera to take a selfie when you check in or check out, and to capture site photos.",
+          "cameraPermission": "Haazri uses the camera to take a selfie when you check in or check out, to scan your branch's check-in QR code, and to capture site photos.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -92,7 +92,16 @@
         }
       ],
       "./plugins/with-adi-registration",
-      "./plugins/with-android-abis"
+      "./plugins/with-android-abis",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ]
     ],
     "extra": {
       "eas": {
