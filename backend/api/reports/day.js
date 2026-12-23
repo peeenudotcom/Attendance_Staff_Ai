@@ -1,16 +1,22 @@
 import { route, HttpError } from '../../lib/http.js';
+import { db, must } from '../../lib/db.js';
 import { fmtHours, fmtTime, istDay, selfieUrls } from '../../lib/attendance.js';
-import { officeOf } from '../../lib/geo.js';
+import { officeFor, officeOf } from '../../lib/geo.js';
 import { leftEarlyBy } from '../../lib/shifts.js';
 import { dayPeople, daySummary } from '../../lib/day.js';
 
-// GET /api/reports/day?date=YYYY-MM-DD (Bearer, admin) -> everyone's attendance for one day (default: today, IST)
+// GET /api/reports/day?date=YYYY-MM-DD[&branch=<id>|none] (Bearer, admin) -> everyone's attendance for one day (default: today, IST),
+// or only one branch's people (none = people without a branch)
 export default route({
   async GET(req, { staff: admin }) {
     const date = String(req.query.date || istDay(new Date()));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new HttpError(400, 'Invalid date, use YYYY-MM-DD');
 
-    const { people: day, holiday, shifts } = await dayPeople(admin.org, date);
+    const { people: everyone, holiday, shifts } = await dayPeople(admin.org, date);
+    const branchRows = must(await db().from('branches').select('*').eq('org_id', admin.org_id).order('name'));
+    const branchById = new Map(branchRows.map((b) => [b.id, b]));
+    const only = req.query.branch ? String(req.query.branch) : null;
+    const day = only ? everyone.filter(({ s }) => (only === 'none' ? !s.branch_id : s.branch_id === only)) : everyone;
     const today = istDay(new Date());
     const urls = await selfieUrls(day.flatMap(({ s, row: r }) => (r ? [r.check_in_selfie, r.check_out_selfie, r.check_in_face || r.check_out_face ? s.face_ref : null] : [])));
 
@@ -20,6 +26,9 @@ export default route({
         name: s.name,
         designation: s.designation,
         department: s.department,
+        branchId: s.branch_id ?? null,
+        // the office this person checks in at (their branch's own, else the company's), for "far from office"
+        officeRadiusM: officeFor({ org: admin.org, branch: branchById.get(s.branch_id) })?.radiusM ?? null,
         status,
         shift: shifts.get(s.shift_id)?.name ?? null,
         leftEarlyBy: leftEarlyBy(shifts.get(s.shift_id), r?.check_in_at, r?.check_out_at),
@@ -50,6 +59,7 @@ export default route({
       date,
       holiday,
       office: officeOf(admin.org),
+      branches: branchRows.map((b) => ({ id: b.id, name: b.name })),
       summary: { ...daySummary(day), checkedOut: people.filter((p) => p.checkOut !== '—').length },
       // Face checks that could not run (e.g. Amazon refused the key): these went through unchecked.
       faceErrors: day.filter(({ row: r }) => r?.check_in_face === 'error' || r?.check_out_face === 'error').length,

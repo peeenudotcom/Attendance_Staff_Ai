@@ -2,6 +2,7 @@ import { db, must } from '../../../lib/db.js';
 import { route, body, HttpError } from '../../../lib/http.js';
 import { staffFields, adminView } from '../../../lib/staff-fields.js';
 import { assertShiftInOrg } from '../../../lib/shifts.js';
+import { assertBranchInOrg } from '../../../lib/branches.js';
 import { istDay } from '../../../lib/attendance.js';
 
 async function findInCompany(id, orgId) {
@@ -25,6 +26,7 @@ export default route({
     const b = body(req);
     const patch = staffFields(b, { partial: true });
     await assertShiftInOrg(db(), patch.shift_id, admin.org_id);
+    await assertBranchInOrg(db(), patch.branch_id, admin.org_id);
     if (b.active !== undefined) {
       patch.active = !!b.active;
       // The day they left keeps them on this month's sheet and salary up to that day.

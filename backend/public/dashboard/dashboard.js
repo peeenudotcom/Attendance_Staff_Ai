@@ -7,7 +7,18 @@ const STATUS_LABEL = { present: 'Present', late: 'Late', half: 'Half day', absen
 const CELL = { present: 'P', late: 'L', half: 'H', absent: 'A', off: '·', leave: 'LV', holiday: 'HO', pending: '', before: '', left: '' };
 
 const $ = (id) => document.getElementById(id);
-const state = { user: null, company: null, view: 'today', phone: '', shifts: [] };
+const state = { user: null, company: null, view: 'today', phone: '', shifts: [], branches: [], branch: '' };
+
+// Branch filter shown on Today and Staff once the company has branches ('' = everyone, 'none' = no branch).
+function branchPicker(onChange) {
+  if (!state.branches.length) return null;
+  return h('select', { class: 'branch-pick', 'aria-label': 'Branch', onchange: (e) => { state.branch = e.target.value; onChange(); } },
+    h('option', { value: '', selected: !state.branch }, 'All branches'),
+    state.branches.map((b) => h('option', { value: b.id, selected: state.branch === b.id }, b.name)),
+    h('option', { value: 'none', selected: state.branch === 'none' }, 'No branch'));
+}
+const branchName = (id) => state.branches.find((b) => b.id === id)?.name ?? null;
+const inBranch = (s) => !state.branch || (state.branch === 'none' ? !s.branchId : s.branchId === state.branch);
 
 // ---------- helpers ----------
 
@@ -162,6 +173,7 @@ async function start() {
     state.user = user;
     state.company = await api('/company');
     state.shifts = (await api('/shifts').catch(() => ({ shifts: [] }))).shifts;
+    state.branches = (await api('/branches').catch(() => ({ branches: [] }))).branches;
   } catch (err) {
     if (err.message !== 'Signed out') signOut('Could not load your account. Please sign in again.');
     return;
@@ -190,13 +202,14 @@ async function viewToday(root, date = istToday()) {
   const picker = h('input', { type: 'date', value: date, max: istToday(), onchange: (e) => viewToday(root, e.target.value || istToday()) });
   const body = h('div');
   root.replaceChildren(
-    h('div', { class: 'view-head' }, h('h2', {}, date === istToday() ? 'Today' : niceDate(date)), h('span', { class: 'holiday-tag hidden', id: 'day-holiday' }), h('div', { class: 'spacer' }), picker,
+    h('div', { class: 'view-head' }, h('h2', {}, date === istToday() ? 'Today' : niceDate(date)), h('span', { class: 'holiday-tag hidden', id: 'day-holiday' }), h('div', { class: 'spacer' }), branchPicker(() => viewToday(root, date)), picker,
       h('button', { class: 'btn ghost small', onclick: () => viewToday(root, date) }, 'Refresh')),
     body,
   );
   loading(body);
   let data;
-  try { data = await api(`/reports/day?date=${date}`); } catch (err) { return failed(body, err); }
+  if (state.branch && state.branch !== 'none' && !branchName(state.branch)) state.branch = '';
+  try { data = await api(`/reports/day?date=${date}${state.branch ? `&branch=${state.branch}` : ''}`); } catch (err) { return failed(body, err); }
 
   if (data.holiday) { const tag = root.querySelector('#day-holiday'); tag.textContent = `Holiday: ${data.holiday}`; tag.classList.remove('hidden'); }
   const s = data.summary;
@@ -211,18 +224,18 @@ async function viewToday(root, date = istToday()) {
       h('span', {}, `${data.faceErrors === 1 ? '1 person was' : `${data.faceErrors} people were`} let through without a face check because Amazon's face service refused the request. Check the AWS account (plan and permissions), or ask support@tarahutaibuilds.com.`)))
     : null;
   if (!data.staff.length) {
-    return body.replaceChildren(chips, h('div', { class: 'card empty' }, s.off ? 'Weekly off.' : 'No staff yet. Add people in the Staff tab.'));
+    return body.replaceChildren(chips, h('div', { class: 'card empty' }, state.branch ? 'Nobody in this branch yet. Choose a branch for each person in Staff → Edit.' : s.off ? 'Weekly off.' : 'No staff yet. Add people in the Staff tab.'));
   }
   const order = { late: 0, half: 1, present: 2, pending: 3, absent: 4, leave: 5, holiday: 6, off: 7 };
   const rows = [...data.staff].sort((a, b) => (order[a.status] - order[b.status]) || a.name.localeCompare(b.name)).map((p) => {
     const place = p.checkInAddress || '';
     const mapLink = p.checkInLocation ? h('a', { href: mapUrl(p.checkInLocation.lat, p.checkInLocation.lng), target: '_blank', rel: 'noopener' }, 'Map') : null;
-    const away = data.office && p.checkInDistance != null && p.checkInDistance > data.office.radiusM;
+    const away = p.officeRadiusM != null && p.checkInDistance != null && p.checkInDistance > p.officeRadiusM;
     const dist = p.checkInDistance != null
       ? h('small', { class: away ? 'dist away' : 'dist' }, `${fmtDistance(p.checkInDistance)} from office${away && p.locationFree ? ' (can check in anywhere)' : ''}`)
       : null;
     return h('tr', {},
-      h('td', { class: 'person' }, h('b', {}, p.name), h('small', {}, [p.designation || p.department, p.shift].filter(Boolean).join(' · '))),
+      h('td', { class: 'person' }, h('b', {}, p.name), h('small', {}, [p.designation || p.department, p.shift, state.branch ? null : branchName(p.branchId)].filter(Boolean).join(' · '))),
       h('td', {}, h('span', { class: `pill ${p.status}` }, STATUS_LABEL[p.status]),
         p.addedByAdmin ? h('small', { class: 'dist', title: p.note || '' }, `Added by admin${p.note ? `: ${p.note}` : ''}`) : null,
         faceTag(p),
@@ -631,20 +644,23 @@ function downloadSalaryCsv(data) {
 async function viewStaff(root, showOff = false) {
   const toggle = h('label', { class: 'legend', style: 'margin:0' }, h('input', { type: 'checkbox', checked: showOff, onchange: (e) => viewStaff(root, e.target.checked) }), ' Show switched-off staff');
   const body = h('div');
-  root.replaceChildren(h('div', { class: 'view-head' }, h('h2', {}, 'Staff'), h('div', { class: 'spacer' }), toggle,
+  root.replaceChildren(h('div', { class: 'view-head' }, h('h2', {}, 'Staff'), h('div', { class: 'spacer' }), toggle, branchPicker(() => viewStaff(root, showOff)),
     h('button', { class: 'btn small', onclick: () => staffForm(null, () => viewStaff(root, showOff)) }, '+ Add staff')), body);
   loading(body);
   let data;
   try { data = await api(`/staff${showOff ? '?include=inactive' : ''}`); } catch (err) { return failed(body, err); }
   if (!data.staff.length) return body.replaceChildren(h('div', { class: 'card empty' }, 'No staff yet. Click "+ Add staff" to add your first person.'));
+  const shown = data.staff.filter(inBranch);
+  if (!shown.length) return body.replaceChildren(h('div', { class: 'card empty' }, 'Nobody in this branch yet. Click Edit next to a person to choose their branch.'));
 
-  const rows = data.staff.map((s) => h('tr', {},
+  const rows = shown.map((s) => h('tr', {},
     h('td', { class: 'person' }, h('b', {}, s.name), h('small', {}, [s.designation, s.department].filter(Boolean).join(' · '))),
     h('td', { class: 'num' }, s.phone),
     h('td', { class: 'hide-sm' }, s.email || '—'),
     h('td', {}, !s.active ? h('span', { class: 'pill inactive' }, 'Switched off') : s.role === 'admin' ? h('span', { class: 'pill admin' }, 'Admin') : h('span', { class: 'pill present' }, 'Staff'),
       s.locationFree && state.company.office ? h('small', { class: 'tag', title: 'Can check in away from the office' }, 'Anywhere') : null,
-      s.shiftId ? h('small', { class: 'tag' }, state.shifts.find((x) => x.id === s.shiftId)?.name || 'Shift') : null),
+      s.shiftId ? h('small', { class: 'tag' }, state.shifts.find((x) => x.id === s.shiftId)?.name || 'Shift') : null,
+      s.branchId && !state.branch ? h('small', { class: 'tag' }, branchName(s.branchId) || 'Branch') : null),
     h('td', { class: 'hide-sm' }, s.lastLoginAt ? new Date(s.lastLoginAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Never'),
     h('td', {}, h('div', { class: 'actions' },
       h('button', { class: 'btn ghost small', onclick: () => staffForm(s, () => viewStaff(root, showOff)) }, 'Edit'),
@@ -677,6 +693,9 @@ function staffForm(s, onDone) {
     h('label', { class: 'field' }, h('span', {}, 'Shift'),
       h('select', { name: 'shiftId' }, h('option', { value: '', selected: !s?.shiftId }, `Company default (late after ${minutesToHHMM(state.company.lateAfterMinutes)})`),
         state.shifts.map((sh) => h('option', { value: sh.id, selected: s?.shiftId === sh.id }, `${sh.name} · ${sh.start}–${sh.end}`)))),
+    state.branches.length ? h('label', { class: 'field' }, h('span', {}, 'Branch'),
+      h('select', { name: 'branchId' }, h('option', { value: '', selected: !(s ? s.branchId : state.branch && state.branch !== 'none') }, 'No branch'),
+        state.branches.map((b) => h('option', { value: b.id, selected: s ? s.branchId === b.id : state.branch === b.id }, b.name)))) : null,
     h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'locationFree', checked: !!s?.locationFree }),
       h('span', {}, h('b', {}, 'Can check in from anywhere'), h('small', {}, 'For field or sales staff. Others must be at the office when location lock is on.'))),
     !isNew && state.company.faceMatch ? h('div', { class: 'field' }, h('span', {}, 'Face photo'),
@@ -768,7 +787,7 @@ function viewSettings(root) {
       msg.className = 'msg ok'; msg.textContent = 'Saved.';
     } catch (err) { msg.textContent = err.message; } finally { btn.disabled = false; }
   });
-  root.replaceChildren(h('div', { class: 'view-head' }, h('h2', {}, 'Settings')), h('div', { class: 'settings' }, form, holidaysCard(), officeCard(), shiftsCard()));
+  root.replaceChildren(h('div', { class: 'view-head' }, h('h2', {}, 'Settings')), h('div', { class: 'settings' }, form, holidaysCard(), officeCard(), branchesCard(), shiftsCard()));
 }
 
 function officeCard(note = '') {
@@ -932,6 +951,72 @@ function holidaysCard() {
     msg,
     h('div', { class: 'loc-actions' }, h('button', { class: 'btn small', type: 'submit' }, 'Add holiday')),
     suggest);
+}
+
+// ---------- Branches ----------
+
+function branchesCard() {
+  const list = h('div');
+  const draw = () => list.replaceChildren(state.branches.length
+    ? h('table', { class: 'mini' }, h('tbody', {}, state.branches.map((b) => h('tr', {},
+      h('td', {}, h('b', {}, b.name), h('small', { class: 'dist' }, [b.address,
+        b.office ? `Own location lock: within ${fmtDistance(b.office.radiusM)}` : state.company.office ? 'Uses the company location' : null].filter(Boolean).join(' · '))),
+      h('td', { class: 'num' }, plural(b.staffCount ?? 0, 'person').replace('persons', 'people')),
+      h('td', {}, h('div', { class: 'actions' },
+        h('button', { class: 'btn ghost small', type: 'button', onclick: () => branchForm(b, reload) }, 'Edit'),
+        h('button', { class: 'btn ghost small', type: 'button', onclick: () => removeBranch(b) }, 'Delete')))))))
+    : h('p', { class: 'muted' }, 'No branches yet. One office? You don’t need any.'));
+  const reload = async () => { state.branches = (await api('/branches')).branches; draw(); };
+  const removeBranch = async (b) => {
+    if (!confirm(`Delete the ${b.name} branch? Its people stay, without a branch. Their attendance is kept.`)) return;
+    try { await api(`/branches/${b.id}`, { method: 'DELETE' }); toast(`${b.name} deleted`); if (state.branch === b.id) state.branch = ''; reload(); } catch (err) { toast(err.message); }
+  };
+  reload().catch(draw);
+  return h('div', { class: 'card form-card' },
+    h('h3', {}, 'Branches'),
+    h('p', { class: 'hint' }, 'For businesses with more than one shop or office. Put each person in a branch (Staff → Edit), then pick a branch at the top of Today and Staff to see just that team. A branch can have its own location lock.'),
+    list,
+    h('div', { class: 'loc-actions', style: 'margin-top:14px' }, h('button', { class: 'btn small', type: 'button', onclick: () => branchForm(null, reload) }, '+ Add branch')));
+}
+
+function branchForm(b, onDone) {
+  const msg = h('p', { class: 'msg' });
+  const o = b?.office;
+  const where = h('input', { name: 'where', placeholder: 'Blank = use the company location. Or e.g. 30.9010, 75.8573', value: o ? `${o.lat}, ${o.lng}` : '' });
+  const radius = h('select', { name: 'radius' },
+    [100, 200, 300, 500, 1000, 2000].map((m) => h('option', { value: m, selected: (o?.radiusM ?? 200) === m }, `Within ${fmtDistance(m)}`)));
+  const here = () => {
+    if (!navigator.geolocation) { msg.textContent = 'This browser cannot share its location.'; return; }
+    navigator.geolocation.getCurrentPosition((p) => { where.value = `${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`; msg.className = 'msg ok'; msg.textContent = `Location found (accurate to about ${Math.round(p.coords.accuracy)} m).`; },
+      () => { msg.className = 'msg'; msg.textContent = 'Could not get this device\'s location. Allow location for this site, or paste the location instead.'; },
+      { enableHighAccuracy: true, timeout: 15000 });
+  };
+  const form = h('form', {},
+    h('label', { class: 'field' }, h('span', {}, 'Name'), h('input', { name: 'name', value: b?.name || '', placeholder: 'e.g. Model Town, Ludhiana', maxlength: 80, required: true })),
+    h('label', { class: 'field' }, h('span', {}, 'Address (optional)'), h('input', { name: 'address', value: b?.address || '', maxlength: 300 })),
+    h('label', { class: 'field' }, h('span', {}, 'Location for check-in (optional)'), where),
+    h('div', { class: 'row2' }, h('label', { class: 'field' }, h('span', {}, 'How close'), radius),
+      h('div', { class: 'field' }, h('span', {}, '\u00a0'), h('button', { class: 'btn ghost small', type: 'button', onclick: here }, 'Use this device’s location'))),
+    h('p', { class: 'hint legend', style: 'margin:0 0 8px' }, 'With a location set, people in this branch must be there to check in (unless they can check in from anywhere). Without one, the company location lock applies.'),
+    msg,
+    h('div', { class: 'foot' }, h('button', { class: 'btn ghost', type: 'button', onclick: closeModal }, 'Cancel'), h('button', { class: 'btn', type: 'submit' }, b ? 'Save' : 'Add branch')));
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    msg.className = 'msg'; msg.textContent = '';
+    let office = null;
+    if (where.value.trim()) {
+      const pos = parseLocation(where.value);
+      if (!pos) { msg.textContent = 'Enter the location as two numbers, like 30.9010, 75.8573, or paste a full Google Maps link.'; return; }
+      office = { ...pos, radiusM: Number(radius.value) };
+    }
+    const btn = e.submitter; btn.disabled = true;
+    const v = Object.fromEntries(new FormData(form));
+    try {
+      await api(b ? `/branches/${b.id}` : '/branches', { method: b ? 'PATCH' : 'POST', body: { name: v.name, address: v.address, office } });
+      closeModal(); toast(b ? 'Branch saved' : 'Branch added'); onDone();
+    } catch (err) { msg.textContent = err.message; btn.disabled = false; }
+  });
+  openModal([h('h3', {}, b ? `Edit ${b.name}` : 'Add a branch'), form]);
 }
 
 // ---------- Shifts ----------

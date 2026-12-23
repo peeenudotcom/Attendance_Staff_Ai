@@ -9,11 +9,14 @@ export function distanceM(a, b) {
   return Math.round(2 * 6371000 * Math.asin(Math.sqrt(h)));
 }
 
-/** The company's office as { lat, lng, radiusM }, or null when location lock is off. */
+/** A company's (or branch's) office as { lat, lng, radiusM }, or null when location lock is off. */
 export function officeOf(org) {
   if (!org || org.office_lat == null || org.office_lng == null || !org.office_radius_m) return null;
   return { lat: org.office_lat, lng: org.office_lng, radiusM: org.office_radius_m };
 }
+
+/** The office this person checks in at: their branch's own office if it has one, else the company's. */
+export const officeFor = (staff) => officeOf(staff.branch) ?? officeOf(staff.org);
 
 export const fmtDistance = (m) => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`);
 
@@ -21,11 +24,11 @@ export const fmtDistance = (m) => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1
 const MAX_ACCURACY_ALLOWANCE_M = 50;
 
 /**
- * Distance from the office for a check-in or check-out (null if the company has no office set).
+ * Distance from the office (the branch's, or the company's) for a check-in or check-out (null if no office is set).
  * With `enforce`, refuses when the person is outside the office radius.
  */
 export function officeDistance(staff, { lat, lng, accuracy }, { enforce = false } = {}) {
-  const office = officeOf(staff.org);
+  const office = officeFor(staff);
   if (!office) return null;
   const locked = enforce && !staff.location_free;
   if (lat == null || lng == null) {

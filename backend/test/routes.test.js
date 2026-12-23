@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 const B = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
-const tables = { organizations: [], staff: [], otp_codes: [], attendance: [], call_logs: [], leave_requests: [], shifts: [], push_tokens: [], holidays: [], pay_adjustments: [], month_closes: [], month_close_log: [], correction_requests: [] };
+const tables = { organizations: [], staff: [], otp_codes: [], attendance: [], call_logs: [], leave_requests: [], shifts: [], push_tokens: [], holidays: [], pay_adjustments: [], month_closes: [], month_close_log: [], correction_requests: [], branches: [] };
 const uploads = [];
 const sentEmails = [];
 const sentPushes = [];
@@ -1217,4 +1217,63 @@ test('free face match on our own server', async () => {
   let status = 0, json;
   await st.default({}, { status(x) { status = x; return this; }, json(j) { json = j; return this; } });
   assert.equal(status, 200); assert.equal(json.ok, true); assert.equal(json.provider, 'local');
+});
+
+test('branches: own office for location lock, staff assignment', async () => {
+  const { issueToken } = await import(`${B}/lib/auth.js`);
+  // The company office is in Chandigarh; the Ludhiana branch has its own office.
+  tables.organizations.push({ id: 'br', name: 'Branch Co', late_after_minutes: 1439, weekly_off: null, active: true, office_lat: 30.73, office_lng: 76.78, office_radius_m: 200 });
+  tables.organizations.push({ id: 'br2', name: 'Other Co', late_after_minutes: 1439, active: true });
+  tables.staff.push(
+    { id: 'brAdmin', org_id: 'br', name: 'Branch Admin', phone: '9833300001', email: 'ba@example.com', role: 'admin', active: true, created_at: '2026-01-01T00:00:00Z' },
+    { id: 'brStaff', org_id: 'br', name: 'Ludhiana Staff', phone: '9833300002', email: 'ls@example.com', role: 'staff', active: true, created_at: '2026-01-01T00:00:00Z' },
+    { id: 'br2Admin', org_id: 'br2', name: 'Other Admin', phone: '9833300003', email: 'oa@example.com', role: 'admin', active: true, created_at: '2026-01-01T00:00:00Z' },
+  );
+  const admin = issueToken('brAdmin'); const staff = issueToken('brStaff'); const other = issueToken('br2Admin');
+
+  assert.equal((await call('branches/index', { method: 'POST', token: staff, body: { name: 'X' } })).status, 403);
+  assert.equal((await call('branches/index', { method: 'POST', token: admin, body: { name: ' ' } })).status, 400);
+  assert.equal((await call('branches/index', { method: 'POST', token: admin, body: { name: 'L', office: { lat: 30.9, lng: 75.85, radiusM: 10 } } })).status, 400);
+  let r = await call('branches/index', { method: 'POST', token: admin, body: { name: 'Ludhiana', address: 'Model Town', office: { lat: 30.9, lng: 75.85, radiusM: 150 } } });
+  assert.equal(r.status, 200); const ludhiana = r.json.branch.id;
+  assert.deepEqual(r.json.branch.office, { lat: 30.9, lng: 75.85, radiusM: 150 });
+  assert.equal((await call('branches/index', { method: 'POST', token: admin, body: { name: 'ludhiana ' } })).status, 409);
+  const mohali = (await call('branches/index', { method: 'POST', token: admin, body: { name: 'Mohali' } })).json.branch.id;
+
+  // assigning: only this company's branches
+  assert.equal((await call('staff/[id]/index', { method: 'PATCH', token: other, query: { id: 'br2Admin' }, body: { branchId: ludhiana } })).status, 400);
+  r = await call('staff/[id]/index', { method: 'PATCH', token: admin, query: { id: 'brStaff' }, body: { branchId: ludhiana } });
+  assert.equal(r.json.staff.branchId, ludhiana);
+  r = await call('branches/index', { token: admin });
+  assert.deepEqual(r.json.branches.map((b) => [b.name, b.staffCount]), [['Ludhiana', 1], ['Mohali', 0]]);
+  assert.equal((await call('branches/index', { token: other })).json.branches.length, 0);
+  assert.deepEqual((await call('auth/profile', { token: staff })).json.branch, { id: ludhiana, name: 'Ludhiana' });
+  r = await call('company', { token: staff });
+  assert.equal(r.json.lockApplies, true); assert.deepEqual(r.json.myBranch, { id: ludhiana, name: 'Ludhiana' });
+
+  // location lock uses the branch's office: at the company office is too far, at the branch is fine
+  const pic = Buffer.from('jpeg branch').toString('base64');
+  r = await call('attendance/check-in', { method: 'POST', token: staff, body: { selfie: pic, latitude: 30.73, longitude: 76.78, address: 'Chandigarh' } });
+  assert.equal(r.status, 403);
+  r = await call('attendance/check-in', { method: 'POST', token: staff, body: { selfie: pic, latitude: 30.9001, longitude: 75.8501, address: 'Ludhiana' } });
+  assert.equal(r.status, 200);
+  r = await call('reports/day', { token: admin });
+  assert.equal(r.json.staff.find((p) => p.id === 'brStaff').branchId, ludhiana);
+  assert.deepEqual(r.json.branches.map((b) => b.name), ['Ludhiana', 'Mohali']);
+  assert.equal(r.json.staff.find((p) => p.id === 'brStaff').officeRadiusM, 150);
+  r = await call('reports/day', { token: admin, query: { branch: ludhiana } });
+  assert.deepEqual(r.json.staff.map((p) => p.id), ['brStaff']); assert.equal(r.json.summary.total, 1);
+  r = await call('reports/day', { token: admin, query: { branch: 'none' } });
+  assert.deepEqual(r.json.staff.map((p) => p.id), ['brAdmin']);
+
+  // a branch without its own office falls back to the company's
+  await call('staff/[id]/index', { method: 'PATCH', token: admin, query: { id: 'brStaff' }, body: { branchId: mohali } });
+  r = await call('branches/[id]', { method: 'PATCH', token: admin, query: { id: ludhiana }, body: { name: 'Ludhiana', office: null } });
+  assert.equal(r.json.branch.office, null);
+
+  // deleting a branch leaves its people without one
+  assert.equal((await call('branches/[id]', { method: 'DELETE', token: other, query: { id: mohali } })).status, 404);
+  assert.equal((await call('branches/[id]', { method: 'DELETE', token: admin, query: { id: mohali } })).status, 200);
+  assert.equal(tables.staff.find((x) => x.id === 'brStaff').branch_id, null);
+  assert.equal((await call('auth/profile', { token: staff })).json.branch, undefined);
 });
