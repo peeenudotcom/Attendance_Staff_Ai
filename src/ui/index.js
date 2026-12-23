@@ -67,7 +67,7 @@ export function AppHeader({ title, subtitle, right, children, avatarName, onAvat
 function titleSize(title, withButton, compact) {
   const max = compact ? 24 : 28;
   if (!withButton) return max;
-  return Math.max(19, Math.min(max, Math.floor(200 / (Math.max(1, String(title).length) * 0.58))));
+  return Math.max(19, Math.min(max, Math.floor(170 / (Math.max(1, String(title).length) * 0.58))));
 }
 
 /**
