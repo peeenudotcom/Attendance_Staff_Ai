@@ -1,5 +1,7 @@
 import { cleanPhone, HttpError } from './http.js';
 import { emailProblem } from './email-check.js';
+import { cleanRights } from './team.js';
+import { rightsOf } from './rights.js';
 
 export const SALARY_TYPES = ['monthly', 'daily', 'hourly', 'weekly'];
 export const text = (v, max = 120) => (v == null || String(v).trim() === '' ? null : String(v).trim().slice(0, max));
@@ -41,18 +43,48 @@ export function staffFields(b, { partial = false } = {}) {
   if (has('shiftId')) out.shift_id = b.shiftId ? String(b.shiftId) : null;
   if (has('branchId')) out.branch_id = b.branchId ? String(b.branchId) : null;
   if (has('locationFree')) out.location_free = b.locationFree === true || b.locationFree === 'true' || b.locationFree === 'on';
+  // Managers: who this person reports to, and for a manager their team and rights (checked by the route)
+  if (has('reportsTo')) out.reports_to = b.reportsTo ? String(b.reportsTo) : null;
+  if (has('teamWholeBranch')) out.team_whole_branch = b.teamWholeBranch !== false && b.teamWholeBranch !== 'false';
+  if (has('managerRights')) out.manager_rights = cleanRights(b.managerRights);
   return out;
 }
 
-/** Staff as a branch manager sees them: no pay. */
+/**
+ * What a manager may set when adding or editing their team's staff: not role, branch, reporting or manager fields;
+ * pay only with the 'pay' right. Anything else in the patch is refused, so nothing is quietly ignored.
+ */
+export function managerEditable(patch, me) {
+  const blocked = ['role', 'branch_id', 'reports_to', 'team_whole_branch', 'manager_rights'];
+  if (!rightsOf(me).includes('pay')) blocked.push('salary', 'salary_type');
+  const out = { ...patch };
+  for (const k of blocked) {
+    if (k === 'role' && out.role === 'staff') { delete out.role; continue; }
+    if (out[k] !== undefined) throw new HttpError(403, k.startsWith('salary') ? "Your owner hasn't given you the right to set pay" : 'Only an admin can change this');
+  }
+  return out;
+}
+
+/** Staff as a manager without the pay right sees them: no pay. */
 export function managerView(s) {
   const { salaryType, salary, ...rest } = adminView(s);
   return rest;
 }
 
-/** A manager runs one branch: refuses role 'manager' without a branch (row = the person after the change). */
+/**
+ * A manager leads their branch unless the owner picks their team person by person (team_whole_branch false):
+ * refuses role 'manager' with neither (row = the person after the change).
+ */
 export function assertManagerHasBranch(row) {
-  if (row.role === 'manager' && !row.branch_id) throw new HttpError(400, 'Choose the branch this manager runs');
+  if (row.role === 'manager' && !row.branch_id && row.team_whole_branch !== false) throw new HttpError(400, 'Choose the branch this manager runs, or pick their team person by person');
+}
+
+/** reports_to must be an active manager or admin of the same company, and not the person themself. */
+export async function assertReportsTo(db, must, managerId, orgId, selfId) {
+  if (!managerId) return;
+  if (managerId === selfId) throw new HttpError(400, "Someone can't report to themself");
+  const m = must(await db.from('staff').select('id, role, active').eq('id', managerId).eq('org_id', orgId).maybeSingle());
+  if (!m || !m.active || !['manager', 'admin'].includes(m.role)) throw new HttpError(400, 'Choose a manager for this person to report to');
 }
 
 /** Staff as admins see them (adds status and pay fields to the public user). */
@@ -72,6 +104,8 @@ export function adminView(s) {
     faceSavedAt: s.face_ref ? s.face_ref_at ?? null : null,
     shiftId: s.shift_id ?? null,
     branchId: s.branch_id ?? null,
+    reportsTo: s.reports_to ?? null,
+    ...(s.role === 'manager' ? { teamWholeBranch: s.team_whole_branch !== false, managerRights: Array.isArray(s.manager_rights) ? s.manager_rights : null } : {}),
     lastLoginAt: s.last_login_at,
     deletedAt: s.deletion_requested_at ?? null,
     leftOn: s.left_on ?? null,

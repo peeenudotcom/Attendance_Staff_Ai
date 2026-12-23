@@ -6,6 +6,7 @@ import '../i18n/strings/staff';
 import { staffAPI, branchesAPI } from '../services/api';
 import { Screen, AppHeader, Avatar, Chip, Button, ListRow, Empty, Loading, Icon, BranchPicker, T } from '../ui';
 
+import { can } from '../utils/rights';
 // Admins: the company's staff. Tap someone to see or change their details; "+ Add" for a new person.
 export default function StaffListScreen({ navigation, route }) {
   const { user } = useAuth();
@@ -52,7 +53,7 @@ export default function StaffListScreen({ navigation, route }) {
       avatarName={user?.name || ''}
       onAvatarPress={() => navigation.navigate('Profile')}
       onBack={route?.name === 'StaffList' ? () => navigation.goBack() : undefined}
-      right={user?.role === 'admin' ? <Button title={t('common.add')} icon="plus" variant="accent" small onPress={() => navigation.navigate('AddStaff', { branches, branchId: branch && branch !== 'none' ? branch : null })} /> : null}
+      right={can(user, 'staff') ? <Button title={t('common.add')} icon="plus" variant="accent" small onPress={() => navigation.navigate('AddStaff', { branches, branchId: branch && branch !== 'none' ? branch : null })} /> : null}
     >
       <View style={st.search}>
         <Icon name="search" size={19} color={T.onNavyMuted} />

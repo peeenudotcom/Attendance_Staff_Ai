@@ -12,7 +12,7 @@ export default route({
     const b = body(req);
     const date = checkDate(b.date);
     await assertMonthsOpen(admin.org_id, [date]);
-    await assertInTeam(admin, b.staffId, { notSelf: true });
+    await assertInTeam(admin, b.staffId, { notSelf: true, right: 'attendance' });
     const person = await memberWithShift(b.staffId, admin.org);
     if (!person.active) throw new HttpError(400, `${person.name} is switched off`);
     const cols = dayTimes(person, date, b.checkIn, b.checkOut);

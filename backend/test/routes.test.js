@@ -1338,9 +1338,89 @@ test('branch managers see and handle only their own branch', async () => {
 
   // a manager whose branch is deleted leads nobody; the last admin can't become a manager
   tables.staff.find((x) => x.id === 'bmMgr').branch_id = null;
-  assert.deepEqual((await call('staff/index', { token: mgr })).json.staff, []);
-  assert.deepEqual((await call('reports/day', { token: mgr })).json.staff, []);
+  assert.deepEqual((await call('staff/index', { token: mgr })).json.staff.map((p) => p.id), ['bmMgr']); // only themself
+  assert.deepEqual((await call('reports/day', { token: mgr })).json.staff.map((p) => p.id), ['bmMgr']);
   assert.equal((await call('staff/[id]/index', { method: 'PATCH', token: owner, query: { id: 'bmOwner' }, body: { role: 'manager', branchId: 'bmA' } })).status, 400);
+});
+
+test('managers: team picked person by person, rights ticked per manager', async () => {
+  const { issueToken } = await import(`${B}/lib/auth.js`);
+  tables.organizations.push({ id: 'mr', name: 'Rights Co', late_after_minutes: 1439, weekly_off: null, active: true });
+  tables.branches.push({ id: 'mrA', org_id: 'mr', name: 'Amritsar' }, { id: 'mrB', org_id: 'mr', name: 'Bathinda' });
+  const person = (id, role, branch, phone, extra = {}) => ({ id, org_id: 'mr', name: id, phone, email: `${id}@example.com`, role, branch_id: branch, active: true, salary: 20000, salary_type: 'monthly', created_at: '2026-01-01T00:00:00Z', ...extra });
+  tables.staff.push(person('mrOwner', 'admin', null, '9866600001'), person('mrMgr', 'staff', 'mrA', '9866600002'),
+    person('mrA1', 'staff', 'mrA', '9866600003'), person('mrB1', 'staff', 'mrB', '9866600004'), person('mrB2', 'staff', 'mrB', '9866600005'));
+  const owner = issueToken('mrOwner'); const mgr = issueToken('mrMgr'); const b1 = issueToken('mrB1');
+  const patch = (token, id, body) => call('staff/[id]/index', { method: 'PATCH', token, query: { id }, body });
+  const ids = (r) => r.json.staff.map((p) => p.id).sort();
+
+  // a hand-picked team: no whole branch, so no branch needed; mrB1 reports to them (from another branch)
+  let r = await patch(owner, 'mrMgr', { role: 'manager', branchId: null, teamWholeBranch: false });
+  assert.equal(r.status, 200); assert.equal(r.json.staff.teamWholeBranch, false); assert.equal(r.json.staff.managerRights, null);
+  assert.equal((await patch(owner, 'mrB1', { reportsTo: 'mrA1' })).status, 400); // not a manager
+  assert.equal((await patch(owner, 'mrMgr', { reportsTo: 'mrMgr' })).status, 400); // themself
+  assert.equal((await patch(owner, 'mrB1', { reportsTo: 'mrMgr' })).json.staff.reportsTo, 'mrMgr');
+  // or the whole team at once from the manager's own form
+  assert.equal((await patch(owner, 'mrMgr', { team: ['mrB2'] })).status, 200);
+  assert.equal(tables.staff.find((x) => x.id === 'mrB1').reports_to, null);
+  assert.equal((await patch(owner, 'mrMgr', { team: ['mrOwner'] })).status, 400);
+  assert.equal((await patch(owner, 'mrA1', { team: ['mrB2'] })).status, 400); // not a manager
+  assert.equal((await patch(owner, 'mrMgr', { team: ['mrB1'] })).status, 200);
+  assert.deepEqual(ids(await call('staff/index', { token: mgr })), ['mrB1', 'mrMgr']);
+  assert.deepEqual(ids(await call('reports/day', { token: mgr })), ['mrB1', 'mrMgr']);
+  assert.deepEqual(ids(await call('reports/month', { token: mgr })), ['mrB1', 'mrMgr']);
+
+  // whole branch on as well: their branch plus the people who report to them
+  await patch(owner, 'mrMgr', { branchId: 'mrA', teamWholeBranch: true });
+  assert.deepEqual(ids(await call('staff/index', { token: mgr })), ['mrA1', 'mrB1', 'mrMgr']);
+
+  // they hear about and decide requests from people who report to them
+  const from = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  const pushes = sentPushes.length;
+  tables.push_tokens.push({ staff_id: 'mrMgr', token: 'ExponentPushToken[mr-mgr]' });
+  await call('leave/index', { method: 'POST', token: b1, body: { from, to: from, type: 'unpaid', reason: 'Fair' } });
+  assert.equal(sentPushes.slice(pushes).filter((p) => p.to === 'ExponentPushToken[mr-mgr]').length, 1);
+  const leaveId = tables.leave_requests.find((x) => x.staff_id === 'mrB1').id;
+
+  // default rights: approve and attendance; signed-in user shows them
+  assert.deepEqual((await call('auth/profile', { token: mgr })).json.rights, ['approve', 'attendance']);
+  assert.equal((await patch(mgr, 'mrB1', { name: 'X' })).status, 403);
+  assert.equal((await call('reports/salary', { token: mgr })).status, 403);
+  assert.equal((await call('staff/[id]/index', { token: mgr, query: { id: 'mrB1' } })).json.salary, undefined);
+
+  // take away approving: deciding is refused, the list still shows
+  await patch(owner, 'mrMgr', { managerRights: ['attendance'] });
+  assert.equal((await call('leave/[id]/decide', { method: 'POST', token: mgr, query: { id: leaveId }, body: { approve: true } })).status, 403);
+  assert.equal((await call('leave/company', { token: mgr })).status, 200);
+  const day = new Date(Date.now() - 86_400_000 + 330 * 60_000).toISOString().slice(0, 10);
+  assert.equal((await call('attendance/index', { method: 'POST', token: mgr, body: { staffId: 'mrB1', date: day, checkIn: '09:00' } })).status, 200);
+
+  // staff right: add and edit their team, never role, branch, reporting or pay (without pay right)
+  r = await patch(owner, 'mrMgr', { managerRights: ['approve', 'staff', 'bogus'] });
+  assert.deepEqual(r.json.staff.managerRights, ['approve', 'staff']);
+  assert.equal((await call('leave/[id]/decide', { method: 'POST', token: mgr, query: { id: leaveId }, body: { approve: true } })).status, 200);
+  assert.equal((await call('attendance/index', { method: 'POST', token: mgr, body: { staffId: 'mrA1', date: day, checkIn: '09:00' } })).status, 403);
+  assert.equal((await patch(mgr, 'mrB1', { designation: 'Cashier' })).status, 200);
+  assert.equal((await patch(mgr, 'mrB1', { salary: 99999 })).status, 403);
+  assert.equal((await patch(mgr, 'mrB1', { role: 'admin' })).status, 403);
+  assert.equal((await patch(mgr, 'mrB1', { reportsTo: null })).status, 403);
+  assert.equal((await patch(mgr, 'mrB2', { designation: 'X' })).status, 404); // not their team
+  assert.equal((await patch(mgr, 'mrMgr', { designation: 'X' })).status, 403); // themself
+  assert.equal((await patch(mgr, 'mrOwner', { designation: 'X' })).status, 404);
+  r = await call('staff/index', { method: 'POST', token: mgr, body: { name: 'New Hire', phone: '9866600009', email: 'nh@example.com', role: 'staff' } });
+  assert.equal(r.status, 200); assert.equal(r.json.staff.salary, undefined);
+  const hire = tables.staff.find((x) => x.phone === '9866600009');
+  assert.equal(hire.reports_to, 'mrMgr'); assert.equal(hire.branch_id, 'mrA'); assert.equal(hire.role, 'staff');
+  assert.equal((await call('staff/index', { method: 'POST', token: mgr, body: { name: 'Boss', phone: '9866600010', email: 'b@example.com', role: 'manager' } })).status, 403);
+  assert.equal((await call('staff/index', { method: 'POST', token: mgr, body: { name: 'Paid', phone: '9866600011', email: 'p@example.com', salary: 5000 } })).status, 403);
+
+  // pay right: their team's salaries only
+  await patch(owner, 'mrMgr', { managerRights: ['pay'] });
+  r = await call('reports/salary', { token: mgr });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.staff.map((p) => p.id).sort(), [hire.id, 'mrA1', 'mrB1', 'mrMgr'].sort());
+  assert.deepEqual(r.json.log, []);
+  assert.equal((await call('staff/[id]/index', { token: mgr, query: { id: 'mrB1' } })).json.salary, 20000);
 });
 
 test('QR kiosk: PIN, changing code, check-in by scan', async () => {

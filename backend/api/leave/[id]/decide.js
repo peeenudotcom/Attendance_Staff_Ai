@@ -16,7 +16,7 @@ export default route({
     if (typeof b.approve !== 'boolean') throw new HttpError(400, 'Say whether to approve or reject');
     const r = must(await db().from('leave_requests').select('*').eq('id', req.query.id).eq('org_id', admin.org_id).maybeSingle());
     if (!r) throw new HttpError(404, 'Leave request not found');
-    await assertInTeam(admin, r.staff_id, { notSelf: true });
+    await assertInTeam(admin, r.staff_id, { notSelf: true, right: 'approve' });
     if (r.status === 'cancelled') throw new HttpError(409, 'This request was cancelled');
     await assertMonthsOpen(admin.org_id, monthsBetween(r.from_date, r.to_date));
 
