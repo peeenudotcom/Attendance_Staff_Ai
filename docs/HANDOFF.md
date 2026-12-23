@@ -2,6 +2,16 @@
 
 Read `CLAUDE.md` first for the full picture. This file is the short "what's happening now" list.
 
+## Two Haazri icons on the owner's iPhone (Dec 2026)
+- "Haazri" from the App Store is the original app (`com.tarahut.attendance`, version 1.0, old design, no instant
+  updates). "Haazri" from TestFlight is the Haazri Test app (`com.tarahut.attendance.test`, build 20, latest code).
+  Different bundle IDs, so iOS keeps both. Same code; nothing is split between them.
+- Fix: version is now 1.0.1 in `app.json`. Release it as the original app with the `production` profile:
+  `eas build -p ios --profile production` then `eas submit -p ios --latest` (and
+  `eas build -p android --profile production` then `eas submit -p android --latest`, then promote the draft to
+  Production in Play Console). Once 1.0.1 is live, the owner deletes the TestFlight app and keeps only the App Store
+  one. Don't build the `haazri-test` profile for releases.
+
 ## Just finished (all merged to `main`)
 - PR #38: light Apple-style "glass" look (owner chose "Full light Apple style", based on an Airtel app screenshot).
   Soft grey page `#EEF1F6`, white rounded cards, navy `#13213D` buttons, yellow `#F6CF4C` highlight, floating
