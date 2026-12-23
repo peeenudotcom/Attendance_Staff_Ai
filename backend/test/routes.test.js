@@ -1249,7 +1249,7 @@ test('branches: own office for location lock, staff assignment', async () => {
   assert.equal((await call('branches/index', { token: other })).json.branches.length, 0);
   assert.deepEqual((await call('auth/profile', { token: staff })).json.branch, { id: ludhiana, name: 'Ludhiana' });
   r = await call('company', { token: staff });
-  assert.equal(r.json.lockApplies, true); assert.deepEqual(r.json.myBranch, { id: ludhiana, name: 'Ludhiana' });
+  assert.equal(r.json.lockApplies, true); assert.deepEqual(r.json.myBranch, { id: ludhiana, name: 'Ludhiana', kiosk: { on: false, qrRequired: false } });
 
   // location lock uses the branch's office: at the company office is too far, at the branch is fine
   const pic = Buffer.from('jpeg branch').toString('base64');
@@ -1268,12 +1268,12 @@ test('branches: own office for location lock, staff assignment', async () => {
 
   // a branch without its own office falls back to the company's
   await call('staff/[id]/index', { method: 'PATCH', token: admin, query: { id: 'brStaff' }, body: { branchId: mohali } });
-  r = await call('branches/[id]', { method: 'PATCH', token: admin, query: { id: ludhiana }, body: { name: 'Ludhiana', office: null } });
+  r = await call('branches/[id]/index', { method: 'PATCH', token: admin, query: { id: ludhiana }, body: { name: 'Ludhiana', office: null } });
   assert.equal(r.json.branch.office, null);
 
   // deleting a branch leaves its people without one
-  assert.equal((await call('branches/[id]', { method: 'DELETE', token: other, query: { id: mohali } })).status, 404);
-  assert.equal((await call('branches/[id]', { method: 'DELETE', token: admin, query: { id: mohali } })).status, 200);
+  assert.equal((await call('branches/[id]/index', { method: 'DELETE', token: other, query: { id: mohali } })).status, 404);
+  assert.equal((await call('branches/[id]/index', { method: 'DELETE', token: admin, query: { id: mohali } })).status, 200);
   assert.equal(tables.staff.find((x) => x.id === 'brStaff').branch_id, null);
   assert.equal((await call('auth/profile', { token: staff })).json.branch, undefined);
 });
@@ -1340,4 +1340,69 @@ test('branch managers see and handle only their own branch', async () => {
   assert.deepEqual((await call('staff/index', { token: mgr })).json.staff, []);
   assert.deepEqual((await call('reports/day', { token: mgr })).json.staff, []);
   assert.equal((await call('staff/[id]/index', { method: 'PATCH', token: owner, query: { id: 'bmOwner' }, body: { role: 'manager', branchId: 'bmA' } })).status, 400);
+});
+
+test('QR kiosk: PIN, changing code, check-in by scan', async () => {
+  const { issueToken } = await import(`${B}/lib/auth.js`);
+  const kiosk = await import(`${B}/lib/kiosk.js`);
+  // Company office far away; the branch has no own office, so location lock applies unless they scan.
+  tables.organizations.push({ id: 'qk', name: 'Kiosk Co', late_after_minutes: 1439, weekly_off: null, active: true, office_lat: 28.6, office_lng: 77.2, office_radius_m: 100 });
+  tables.branches.push({ id: 'qkB', org_id: 'qk', name: 'Patiala', kiosk_version: 0 }, { id: 'qkC', org_id: 'qk', name: 'Mohali', kiosk_version: 0 });
+  tables.staff.push(
+    { id: 'qkOwner', org_id: 'qk', name: 'Owner', phone: '9855500001', email: 'qo@example.com', role: 'admin', active: true, created_at: '2026-01-01T00:00:00Z' },
+    { id: 'qkS', org_id: 'qk', name: 'Scanner', phone: '9855500002', email: 'qs@example.com', role: 'staff', branch_id: 'qkB', active: true, created_at: '2026-01-01T00:00:00Z' },
+  );
+  const owner = issueToken('qkOwner'); const staff = issueToken('qkS');
+  const unlock = (pin, branchId = 'qkB') => call('kiosk/unlock', { method: 'POST', body: { branchId, pin } });
+  const code = (t) => call('kiosk/code', { token: t });
+
+  assert.equal((await unlock('482913')).status, 404); // not switched on yet
+  assert.equal((await call('branches/[id]/kiosk', { method: 'POST', token: staff, query: { id: 'qkB' }, body: { pin: '482913' } })).status, 403);
+  assert.equal((await call('branches/[id]/kiosk', { method: 'POST', token: owner, query: { id: 'qkB' }, body: { pin: '123456' } })).status, 400); // too easy
+  assert.equal((await call('branches/[id]/kiosk', { method: 'POST', token: owner, query: { id: 'qkB' }, body: { qrRequired: true } })).status, 400); // PIN first
+  let r = await call('branches/[id]/kiosk', { method: 'POST', token: owner, query: { id: 'qkB' }, body: { pin: '482913' } });
+  assert.deepEqual(r.json.branch.kiosk, { on: true, qrRequired: false });
+  assert.equal(tables.branches.find((b) => b.id === 'qkB').kiosk_pin_hash.includes('482913'), false); // stored hashed
+
+  assert.equal((await unlock('000111')).status, 401);
+  r = await unlock('482913'); assert.equal(r.status, 200); assert.equal(r.json.branch, 'Patiala');
+  const kt = r.json.token;
+  assert.equal((await call('auth/profile', { token: kt })).status, 401); // a kiosk token is not a staff sign-in
+  assert.equal((await code('nonsense')).status, 401);
+  r = await code(kt); assert.equal(r.status, 200);
+  assert.match(r.json.svg, /^<svg/); assert.ok(r.json.refreshInMs > 0 && r.json.refreshInMs <= kiosk.WINDOW_MS);
+  const scan = r.json.code;
+
+  // check-in: without a scan, location lock applies (they are far from the company office)
+  const pic = Buffer.from('jpeg qr').toString('base64');
+  const checkIn = (extra) => call('attendance/check-in', { method: 'POST', token: staff, body: { selfie: pic, latitude: 30.34, longitude: 76.38, address: 'Patiala', ...extra } });
+  assert.equal((await checkIn()).status, 403);
+  // a code from another branch, a forged one or an old one is refused
+  const other = { ...tables.branches.find((b) => b.id === 'qkC'), kiosk_pin_hash: 'x:y' };
+  assert.equal((await checkIn({ qr: kiosk.currentCode(other).code })).status, 400);
+  assert.equal((await checkIn({ qr: scan.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')) })).status, 400);
+  const branch = tables.branches.find((b) => b.id === 'qkB');
+  assert.equal(kiosk.qrValid(branch, kiosk.currentCode(branch, Date.now() - 3 * 60_000).code), false);
+  assert.equal(kiosk.qrValid(branch, kiosk.currentCode(branch, Date.now() - 60_000).code), true);
+  // a fresh scan goes through and is marked
+  r = await checkIn({ qr: scan });
+  assert.equal(r.status, 200);
+  assert.equal(tables.attendance.find((a) => a.staff_id === 'qkS').check_in_qr, true);
+  assert.equal((await call('reports/day', { token: owner })).json.staff.find((p) => p.id === 'qkS').checkInQr, true);
+
+  // QR required: no scan, no check-in (location doesn't help)
+  tables.attendance = tables.attendance.filter((a) => a.staff_id !== 'qkS');
+  await call('branches/[id]/kiosk', { method: 'POST', token: owner, query: { id: 'qkB' }, body: { qrRequired: true } });
+  assert.deepEqual((await call('company', { token: staff })).json.myBranch.kiosk, { on: true, qrRequired: true });
+  r = await call('attendance/check-in', { method: 'POST', token: staff, body: { selfie: pic, latitude: 28.6, longitude: 77.2, address: 'Office' } });
+  assert.equal(r.status, 403); assert.equal(r.json.code, 'qr');
+
+  // changing the PIN signs out open kiosks; ten wrong PINs lock it
+  await call('branches/[id]/kiosk', { method: 'POST', token: owner, query: { id: 'qkB' }, body: { pin: '739164' } });
+  assert.equal((await code(kt)).status, 401);
+  for (let i = 0; i < 10; i++) await unlock('111222');
+  assert.equal((await unlock('739164')).status, 429);
+  // turning it off
+  assert.equal((await call('branches/[id]/kiosk', { method: 'DELETE', token: owner, query: { id: 'qkB' } })).json.branch.kiosk.on, false);
+  assert.equal((await unlock('739164')).status, 404);
 });

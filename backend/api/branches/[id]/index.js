@@ -1,6 +1,6 @@
-import { db, must } from '../../lib/db.js';
-import { route, body, HttpError } from '../../lib/http.js';
-import { assertUniqueBranchName, branchFields, branchView } from '../../lib/branches.js';
+import { db, must } from '../../../lib/db.js';
+import { route, body, HttpError } from '../../../lib/http.js';
+import { assertUniqueBranchName, branchFields, branchView } from '../../../lib/branches.js';
 
 async function findBranch(id, orgId) {
   const b = must(await db().from('branches').select('*').eq('id', id).eq('org_id', orgId).maybeSingle());

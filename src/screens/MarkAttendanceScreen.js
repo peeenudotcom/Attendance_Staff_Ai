@@ -58,6 +58,10 @@ export default function MarkAttendanceScreen({ route, navigation }) {
   // After submitting: { ok: true, time } or { ok: false, network, face, message }. Staff must always know whether it was recorded.
   const [result, setResult] = useState(null);
   const [now, setNow] = useState(new Date());
+  // Branch kiosk: the scanned code (sent with the check-in), or skipped when the branch doesn't require it.
+  const [qr, setQr] = useState(null);
+  const [skipQr, setSkipQr] = useState(false);
+  const [qrError, setQrError] = useState('');
 
   useEffect(() => {
     getLocation();
@@ -69,7 +73,10 @@ export default function MarkAttendanceScreen({ route, navigation }) {
 
   const office = company?.office;
   const distance = office && location ? distanceM(office, { lat: location.latitude, lng: location.longitude }) : null;
-  const blocked = isIn && company?.lockApplies && distance != null
+  const kiosk = isIn ? company?.myBranch?.kiosk : null;
+  const scanning = !!kiosk?.on && !qr && !skipQr && !result;
+  // A fresh kiosk scan proves they are at the branch, so the location check doesn't apply.
+  const blocked = !qr && isIn && company?.lockApplies && distance != null
     && outsideOffice(distance, location.accuracy, office.radiusM);
 
   const getLocation = async () => {
@@ -97,6 +104,13 @@ export default function MarkAttendanceScreen({ route, navigation }) {
     }
   };
 
+  const qrScanned = ({ data }) => {
+    if (qr) return;
+    if (!String(data || '').startsWith('HZK1.')) { setQrError(t('mark.scanWrong')); return; }
+    setQrError('');
+    setQr(String(data));
+  };
+
   const takeSelfie = async () => {
     if (!cameraRef.current || shooting) return;
     setShooting(true);
@@ -122,6 +136,7 @@ export default function MarkAttendanceScreen({ route, navigation }) {
       type, selfie: selfie.base64,
       latitude: location.latitude, longitude: location.longitude, accuracy: location.accuracy,
       address, timestamp: new Date().toISOString(),
+      ...(isIn && qr ? { qr } : {}),
     };
     try {
       isIn ? await attendanceAPI.checkIn(data) : await attendanceAPI.checkOut(data);
@@ -130,6 +145,8 @@ export default function MarkAttendanceScreen({ route, navigation }) {
       // fetch fails with a TypeError when there is no connection; a captive Wi-Fi page returns HTML, not our JSON.
       const network = e instanceof TypeError || /network|non-JSON|timed? ?out|failed to fetch/i.test(e.message || '');
       const face = e.code === 'face';
+      // An old or wrong scan, or a branch that needs one: scan the kiosk again.
+      if (e.code === 'qr' || /QR code/.test(e.message || '')) { setQr(null); setSkipQr(false); }
       setResult({
         ok: false, network, face,
         message: network ? t('mark.noInternetSaved') : face ? faceMessage(t, e.message) : (e.message || t('mark.somethingWrong')),
@@ -195,6 +212,36 @@ export default function MarkAttendanceScreen({ route, navigation }) {
         </View>
       </View>
 
+      {qr ? (
+        <View style={[s.locRow, { borderColor: T.green }]}>
+          <View style={[s.locIcon, { backgroundColor: T.greenSoft }]}><Icon name="check" size={16} color={T.green} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.locValue}>{t('mark.scanned')}</Text>
+            <Text style={s.locSub}>{t('mark.scannedSub', { branch: company?.myBranch?.name || '' })}</Text>
+          </View>
+          {!result?.ok && (
+            <TouchableOpacity onPress={() => { setQr(null); setSelfie(null); setResult(null); }} hitSlop={8}>
+              <Text style={s.linkText}>{t('mark.scanAgain')}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      ) : null}
+
+      {scanning ? (
+        <>
+          <View style={[s.frame, { height: FRAME_H }]}>
+            <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={qrScanned} />
+            <View style={s.guideWrap} pointerEvents="none"><View style={s.scanBox} /></View>
+            <View style={[s.guideBadge, { alignSelf: 'center' }]}><Text style={s.guideText}>{t('mark.scanHint')}</Text></View>
+          </View>
+          {qrError ? <Text style={[s.cardText, { color: T.red, fontWeight: '700', textAlign: 'center' }]}>{qrError}</Text> : null}
+          {kiosk.qrRequired ? (
+            <Subtle style={{ textAlign: 'center', marginTop: 12 }}>{t('mark.scanRequired')}</Subtle>
+          ) : (
+            <Button title={t('mark.scanSkip')} variant="outline" icon="map-pin" onPress={() => setSkipQr(true)} style={{ marginTop: 14 }} />
+          )}
+        </>
+      ) : (<>
       {/* Selfie */}
       <View style={[s.frame, { height: frameH }]}>
         {selfie ? (
@@ -280,6 +327,7 @@ export default function MarkAttendanceScreen({ route, navigation }) {
           />
         ) : null}
       </View>
+      </>)}
     </Screen>
   );
 }
@@ -294,6 +342,7 @@ const s = StyleSheet.create({
   guideWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   oval: { width: '58%', aspectRatio: 0.78, borderRadius: 999, borderWidth: 3, borderStyle: 'dashed' },
   guideBadge: { position: 'absolute', bottom: 14, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: 'rgba(14,26,51,0.7)', maxWidth: '90%' },
+  scanBox: { width: '62%', aspectRatio: 1, borderRadius: 24, borderWidth: 3, borderColor: T.yellow },
   guideText: { fontSize: 13, fontWeight: '600', color: '#fff', textAlign: 'center' },
   retake: { position: 'absolute', top: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(14,26,51,0.75)', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 22 },
   retakeText: { color: '#fff', fontSize: 14, fontWeight: '700' },

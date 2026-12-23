@@ -1,6 +1,7 @@
 import { HttpError } from './http.js';
 import { coord } from './attendance.js';
 import { officeOf } from './geo.js';
+import { kioskView } from './kiosk.js';
 
 export function branchView(b, staffCount) {
   return {
@@ -8,6 +9,7 @@ export function branchView(b, staffCount) {
     name: b.name,
     address: b.address ?? null,
     office: officeOf(b),
+    kiosk: kioskView(b),
     ...(staffCount !== undefined ? { staffCount } : {}),
   };
 }
