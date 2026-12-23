@@ -11,6 +11,8 @@ import { useBottomInset } from '../utils/safeArea';
 import { correctionsAPI, leaveAPI } from '../services/api';
 
 import LoginScreen from '../screens/LoginScreen';
+import CreateBusinessScreen from '../screens/CreateBusinessScreen';
+import SignInHelpScreen from '../screens/SignInHelpScreen';
 import RegisterScreen from '../screens/RegisterScreen';
 import RequestsScreen from '../screens/RequestsScreen';
 import ReviewRequestScreen from '../screens/ReviewRequestScreen';
@@ -138,7 +140,11 @@ export default function AppNavigator() {
               {!isAdmin && <Stack.Screen name="MyLeave" component={LeaveScreen} options={{ animation: 'slide_from_right' }} />}
             </>
           ) : (
-            <Stack.Screen name="Login" component={LoginScreen} />
+            <>
+              <Stack.Screen name="Login" component={LoginScreen} />
+              <Stack.Screen name="CreateBusiness" component={CreateBusinessScreen} options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="SignInHelp" component={SignInHelpScreen} options={{ animation: 'slide_from_right' }} />
+            </>
           )}
         </Stack.Navigator>
       </NavigationContainer>
