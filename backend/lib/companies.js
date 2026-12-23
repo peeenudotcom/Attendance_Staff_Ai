@@ -1,5 +1,6 @@
 import { db, must } from './db.js';
-import { HttpError } from './http.js';
+import { HttpError, cleanPhone } from './http.js';
+import { emailProblem } from './email-check.js';
 import { sendWelcomeEmail } from './email.js';
 
 /**
@@ -27,4 +28,31 @@ export async function createCompany({ name, adminName, adminPhone, adminEmail })
     console.error('[companies] welcome email failed:', err.message);
   }
   return { org, admin, invited };
+}
+
+const text = (v, max = 120) => (v == null || String(v).trim() === '' ? null : String(v).trim().slice(0, max));
+
+/** Checks the self sign-up form (web /start and the app): { company, name, phone, email }. */
+export function signupFields(b) {
+  const company = text(b.company);
+  const name = text(b.name);
+  const phone = cleanPhone(b.phone);
+  const email = text(b.email, 200)?.toLowerCase() ?? null;
+  if (!company) throw new HttpError(400, 'Enter your company name');
+  if (!name) throw new HttpError(400, 'Enter your name');
+  if (!phone) throw new HttpError(400, 'Enter your 10-digit mobile number');
+  if (!email) throw new HttpError(400, 'Enter your email: sign-in codes are sent there');
+  const badEmail = emailProblem(email);
+  if (badEmail) throw new HttpError(400, badEmail);
+  return { company, name, phone, email };
+}
+
+export const isBot = (b) => Boolean(text(b.website)); // a hidden field only bots fill in
+
+/** The otp_codes key for an email address (phones are stored as their 10 digits). */
+export const emailKey = (email) => `email:${email}`;
+
+export async function assertPhoneFree(phone) {
+  const taken = must(await db().from('staff').select('id').eq('phone', phone).maybeSingle());
+  if (taken) throw new HttpError(409, 'This mobile number already has a Haazri account. Go back and sign in with it.');
 }

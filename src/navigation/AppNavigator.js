@@ -11,6 +11,8 @@ import { useBottomInset } from '../utils/safeArea';
 import { correctionsAPI, leaveAPI } from '../services/api';
 
 import LoginScreen from '../screens/LoginScreen';
+import CreateBusinessScreen from '../screens/CreateBusinessScreen';
+import SignInHelpScreen from '../screens/SignInHelpScreen';
 import RegisterScreen from '../screens/RegisterScreen';
 import RequestsScreen from '../screens/RequestsScreen';
 import ReviewRequestScreen from '../screens/ReviewRequestScreen';
@@ -84,7 +86,7 @@ function TabBar({ state, navigation }) {
       <View style={tab.shadow}>
         {Platform.OS === 'ios'
           ? <BlurView intensity={45} tint="light" style={tab.bar}>{items}</BlurView>
-          : <View style={[tab.bar, { backgroundColor: 'rgba(255,255,255,0.94)' }]}>{items}</View>}
+          : <View style={[tab.bar, { backgroundColor: T.tabBarSolid }]}>{items}</View>}
       </View>
     </View>
   );
@@ -92,7 +94,7 @@ function TabBar({ state, navigation }) {
 
 function Tabs() {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = ['admin', 'manager'].includes(user?.role); // admins and branch managers get the team screens
   return (
     <Tab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tab.Screen name="Register" component={RegisterScreen} />
@@ -105,7 +107,7 @@ function Tabs() {
 
 export default function AppNavigator() {
   const { user, isLoading } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = ['admin', 'manager'].includes(user?.role); // admins and branch managers get the team screens
 
   // Once signed in: link this phone for push messages, and open the right screen when a notification is tapped.
   useEffect(() => {
@@ -138,7 +140,11 @@ export default function AppNavigator() {
               {!isAdmin && <Stack.Screen name="MyLeave" component={LeaveScreen} options={{ animation: 'slide_from_right' }} />}
             </>
           ) : (
-            <Stack.Screen name="Login" component={LoginScreen} />
+            <>
+              <Stack.Screen name="Login" component={LoginScreen} />
+              <Stack.Screen name="CreateBusiness" component={CreateBusinessScreen} options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="SignInHelp" component={SignInHelpScreen} options={{ animation: 'slide_from_right' }} />
+            </>
           )}
         </Stack.Navigator>
       </NavigationContainer>
@@ -148,10 +154,10 @@ export default function AppNavigator() {
 
 const tab = StyleSheet.create({
   float: { position: 'absolute', left: 14, right: 14 },
-  shadow: { borderRadius: 34, shadowColor: '#0E1A33', shadowOpacity: 0.16, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 10, backgroundColor: 'transparent' },
-  bar: { flexDirection: 'row', borderRadius: 34, overflow: 'hidden', padding: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)', backgroundColor: 'rgba(255,255,255,0.55)' },
+  shadow: { borderRadius: 34, shadowColor: T.shadowInk, shadowOpacity: 0.16, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 10, backgroundColor: 'transparent' },
+  bar: { flexDirection: 'row', borderRadius: 34, overflow: 'hidden', padding: 6, borderWidth: 1, borderColor: T.tabBorder, backgroundColor: T.tabBar },
   item: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 28 },
-  itemOn: { backgroundColor: 'rgba(255,255,255,0.9)', borderWidth: 1, borderColor: 'rgba(255,255,255,1)' },
+  itemOn: { backgroundColor: T.tabOn, borderWidth: 1, borderColor: T.tabBorder },
   iconWrap: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 11, color: T.textMuted, marginTop: 2 },
   labelOn: { color: T.navyDeep, fontWeight: '700' },

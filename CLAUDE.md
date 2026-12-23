@@ -14,7 +14,7 @@ extras, face match, Expo Updates) is in store review: iOS build 19 (App Store Co
 | Backend API (Vercel functions, Node 24) | `backend/api/**`, shared logic in `backend/lib/` | Deployed at https://haazri.tarahutaibuilds.com/api |
 | Web dashboard (admins) | `backend/public/dashboard/` (plain JS) | https://haazri.tarahutaibuilds.com/dashboard |
 | Public pages | `backend/public/` (privacy, support, delete-account, get) | Required by the stores |
-| Database | Supabase project `oilkvoexlvhkjthpvgfr`, migrations `backend/supabase/migrations/001…016` | Apply new migrations in order; all 16 applied |
+| Database | Supabase project `oilkvoexlvhkjthpvgfr`, migrations `backend/supabase/migrations/001…019` | Apply new migrations in order; 001-018 applied, 019 (QR kiosk) before its PR merges |
 | Store material | `docs/PLAY_STORE_LISTING.md`, `docs/APP_STORE_*.md`, `store.config.js` (App Store listing as code), `assets/store/` | Screenshots: `screenshots/` (Play 1080x1920), `ios-screenshots-6.3/` (App Store 1206x2622) |
 | Instant app updates | Expo Updates, guide in `docs/APP_UPDATES.md` | Only builds made after it was merged have it (store 1.0 builds do NOT) |
 | Haazri Test (iOS only) | `eas.json` profile `haazri-test`, `APP_VARIANT` in `app.config.js` | Same code, name "Haazri Test", bundle `com.tarahut.attendance.test`, App Store Connect id `6825753645`, update channel `haazri-test`. For the owner's testing only; real releases use the `production` profile (the original Haazri) |
@@ -36,6 +36,10 @@ Hosting and accounts (IDs are not secrets):
   require an email; making it optional is planned for 1.0.1). Live since 21 Oct 2026.
 - Self sign-up: any business creates its company and first admin at https://haazri.tarahutaibuilds.com/start
   (`backend/api/signup.js`, `lib/companies.js`); support gets a "New sign-up" email. Cited in the Apple 3.2 reply.
+  In the app (1.0.2+): sign-in screen → Create your business (`src/screens/CreateBusinessScreen.js`): `/api/signup/codes`
+  sends a code by email (otp_codes key `email:<address>`) and one on WhatsApp; `/api/signup` with both codes creates
+  the company and signs the owner straight in. Nothing is created until both are right. "Need help signing in?" is
+  `SignInHelpScreen.js` (support email).
 - Store review accounts: phones in Vercel env `REVIEW_PHONE` (9000000001 staff, 9000000002 admin, both in "Demo
   Company", no location lock) accept the fixed code in Vercel env `REVIEW_CODE` (hidden; owner knows it). Never change
   or delete these while a store review is open.
@@ -55,6 +59,18 @@ Hosting and accounts (IDs are not secrets):
   row (within 30 min) goes through flagged and admins get a push. Review accounts are flagged, never refused; a
   Rekognition outage never blocks. Today shows In/Out results with a Compare view. Needs Vercel env REKOGNITION_ACCESS_KEY_ID and
   REKOGNITION_SECRET_ACCESS_KEY (IAM user allowed only rekognition:CompareFaces); Vercel reserves AWS_* names.
+- Branches (Settings → Branches, `api/branches`, migration 017): each person can be in one branch; Today and Staff filter by
+  branch (dashboard and app); a branch can have its own location lock, else the company's applies (`officeFor` in lib/geo.js).
+  Branch managers (role `manager`, migration 018, `lib/team.js`): an admin-like role limited to their own branch: Today,
+  Monthly sheet, Requests, Staff (read-only, no pay), adding or fixing attendance, and they get the branch's leave/correction
+  notifications. No salary, staff changes, settings or decisions on their own records. Route option `team: true` in
+  lib/http.js lets admins and managers in; every such route must limit managers with lib/team.js.
+- QR kiosk (Settings → Branches → Kiosk & QR, migration 019, `lib/kiosk.js`): a tablet at the branch opens
+  `/kiosk?b=<branch id>`, unlocks with a 6-digit PIN (stored hashed; 10 wrong in a row = 15 min wait; changing the PIN or
+  turning it off signs out open kiosks) and shows a QR that changes every 20 s (HMAC of branch + window, accepted for 2 min).
+  Staff scan it in the app at check-in (needs a build with the scan step, 1.0.2+); a valid scan skips the location lock and
+  marks the record `check_in_qr` (Today shows "QR scan"). "QR required" refuses check-in without a scan (403, code 'qr');
+  review accounts are never refused. Kiosk tokens start with `k.` and can never be used as a staff sign-in.
 - Check-in: selfie + location (optional location lock per company). Leave requests, attendance correction requests,
   holidays, shifts, salary from attendance, pay adjustments (advance/bonus/deduction/addition), month close with
   snapshot, account deletion (switch off now, erase after 30 days by cron `/api/cron/erase-accounts`).

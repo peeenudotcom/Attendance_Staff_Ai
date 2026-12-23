@@ -1,6 +1,7 @@
-// Haazri design tokens: light Apple-style screens (soft grey page, white rounded sheet, frosted-glass bars), navy for
-// main buttons and text, yellow as the highlight. The onNavy* names are the colours used ON THE HEADER (now light).
-export const T = {
+// Haazri design tokens: light Apple-style screens (page colour behind, rounded sheet, frosted-glass bars). The onNavy*
+// names are the colours used ON THE HEADER (light in both looks).
+// The 1.0.1 navy and yellow look.
+const NAVY = {
   navy: '#13213D',          // primary buttons
   navyDeep: '#0E1A33',      // headings
   page: '#EEF1F6',          // header and page background
@@ -29,10 +30,54 @@ export const T = {
   radiusLg: 20,
   sheetRadius: 28,
   pad: 18,                  // screen side padding
+  tabBar: 'rgba(255,255,255,0.55)', tabBarSolid: 'rgba(255,255,255,0.94)', tabOn: 'rgba(255,255,255,0.9)', tabBorder: 'rgba(255,255,255,0.9)',
+  shadowInk: '#0E1A33', tint: 'rgba(14,26,51,0.06)', scrim: 'rgba(14,26,51,0.72)',
 };
 
+// Beige look (rebuilt from Haazri Test build 20): warm cream screens, dark ink buttons and text, gold as the highlight.
+// The names stay as they were (navy = main button colour, yellow = highlight) so every screen follows the switch.
+const BEIGE = {
+  navy: '#2E2922',          // primary buttons (dark ink)
+  navyDeep: '#1F1B16',      // headings
+  page: '#F4EEE3',          // header and page background (beige)
+  white: '#FFFFFF',
+  onNavy: '#1F1B16',        // text and icons on the header
+  onNavyMuted: '#746F64',   // subtitles on the header
+  onNavyLine: 'rgba(46,41,34,0.10)',
+  onNavyGlass: 'rgba(255,253,248,0.78)',  // frosted controls on the header: search box, pills
+  onNavyGlassStrong: '#FFFDF8',           // the chosen option in a header control
+  glassBorder: 'rgba(255,253,248,0.95)',
+  shadow: { shadowColor: '#3A2E1A', shadowOpacity: 0.09, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  yellow: '#E8C77E',        // gold: selected day, Add button, active tab bar line
+  yellowSoft: '#FFF3D5',    // admin chip, pending pill
+  onYellow: '#2E2922',
+  bg: '#FFFDF8',            // sheet (warm white)
+  surface: '#F3EDE2',       // inputs, chips
+  text: '#2A2620',
+  textMuted: '#746F64',
+  textFaint: '#A59E90',
+  line: '#E6DFD0',
+  green: '#2E8B57', greenSoft: '#E5F2E8',
+  amber: '#C98A00', amberSoft: '#FBEFD3',
+  red: '#B42318', redSoft: '#FBE9E6',
+  blue: '#6FB3D2', blueSoft: '#E7F2F6',
+  radius: 14,
+  radiusLg: 20,
+  sheetRadius: 28,
+  pad: 18,                  // screen side padding
+  // floating tab bar and overlays
+  tabBar: 'rgba(255,253,248,0.62)', tabBarSolid: 'rgba(255,253,248,0.96)', tabOn: 'rgba(232,199,126,0.28)', tabBorder: 'rgba(255,253,248,0.95)',
+  shadowInk: '#3A2E1A', tint: 'rgba(46,41,34,0.06)', scrim: 'rgba(31,27,22,0.72)',
+};
+
+// Which look the app uses. 'navy' brings back the 1.0.1 navy and yellow look.
+export const LOOK = 'beige';
+export const T = LOOK === 'navy' ? NAVY : BEIGE;
+
 /** Avatar colours, picked from the person's name so it stays the same. */
-export const AVATAR_TINTS = ['#E6EEFC', '#E5F4EC', '#FCE8EC', '#EEE9FB', '#FDF1D6', '#E6F4FB'];
+export const AVATAR_TINTS = LOOK === 'navy'
+  ? ['#E6EEFC', '#E5F4EC', '#FCE8EC', '#EEE9FB', '#FDF1D6', '#E6F4FB']
+  : ['#F6E9CC', '#E5F0E3', '#F6E3DF', '#ECE6DA', '#FFF3D5', '#E4EEF0'];
 
 /** Colour for a day / person status. */
 export const STATUS_COLOR = {

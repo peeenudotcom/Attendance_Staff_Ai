@@ -1,16 +1,25 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Pressable, Linking } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Pressable } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { authAPI } from '../services/api';
 import { Screen, AppHeader, Button, Card, Subtle, Icon, T } from '../ui';
 import { useLang, LANGS } from '../i18n';
 import '../i18n/strings/login';
+import '../i18n/strings/signup';
 
-const START_URL = 'https://haazri.tarahutaibuilds.com/start';
 const RESEND_WAIT = 30; // seconds before "Resend code" can be tapped again
 
 // fetch fails with a TypeError when there is no connection; a captive Wi-Fi page returns HTML, not our JSON.
 const isNetwork = (e) => e instanceof TypeError || /network|non-JSON|timed? ?out|failed to fetch/i.test(e?.message || '');
+
+/** The Haazri mark: a big tick in a gold tile ("present"). */
+function TickLogo() {
+  return (
+    <View style={s.logo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Icon name="check" size={40} color={T.onYellow} />
+    </View>
+  );
+}
 
 /** English | ਪੰਜਾਬੀ | हिंदी on the navy header; the chosen one is yellow. */
 function LanguagePills() {
@@ -31,7 +40,7 @@ function LanguagePills() {
   );
 }
 
-export default function LoginScreen() {
+export default function LoginScreen({ navigation }) {
   const { t } = useLang();
   const { login } = useAuth();
   const [phone, setPhone] = useState('');
@@ -97,7 +106,7 @@ export default function LoginScreen() {
   const changeNumber = () => { setStep('phone'); setOtp(''); setError(null); setNotice(''); };
 
   const header = (
-    <AppHeader title={t('login.welcome')} subtitle={t('login.subtitle')}>
+    <AppHeader title={t('login.welcome')} subtitle={t('login.subtitle')} right={<TickLogo />}>
       <LanguagePills />
     </AppHeader>
   );
@@ -129,16 +138,13 @@ export default function LoginScreen() {
 
           <View style={s.help}>
             <Icon name="info" size={18} color={T.textMuted} style={{ marginTop: 1 }} />
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={s.helpText}>{t('login.helpAdmin')}</Text>
-              <Text style={[s.helpText, { marginTop: 6 }]}>
-                {t('login.helpNewBusiness')}{' '}
-                <Text style={s.link} onPress={() => Linking.openURL(START_URL).catch(() => {})} accessibilityRole="link">
-                  haazri.tarahutaibuilds.com/start
-                </Text>
-              </Text>
-            </View>
+            <Text style={[s.helpText, { flex: 1, marginLeft: 10 }]}>{t('login.helpAdmin')}</Text>
           </View>
+          <Button title={t('signup.create')} icon="briefcase" variant="outline" onPress={() => navigation.navigate('CreateBusiness', { phone })} style={{ marginTop: 14 }} />
+          <TouchableOpacity onPress={() => navigation.navigate('SignInHelp')} hitSlop={10} style={s.helpLink} accessibilityRole="button">
+            <Icon name="help-circle" size={16} color={T.navyDeep} />
+            <Text style={s.linkText}>{t('signup.needHelp')}</Text>
+          </TouchableOpacity>
         </>
       ) : (
         <>
@@ -146,6 +152,11 @@ export default function LoginScreen() {
           <Text style={s.sentTo}>
             {reviewLogin ? t('login.codeReview') : t('login.codeSentTo', { to: sentTo || `+91 ${phone}` })}
           </Text>
+
+          <TouchableOpacity onPress={() => navigation.navigate('SignInHelp')} hitSlop={10} style={[s.helpLink, { marginTop: -8, marginBottom: 8 }]}>
+            <Icon name="help-circle" size={16} color={T.navyDeep} />
+            <Text style={s.linkText}>{t('signup.needHelp')}</Text>
+          </TouchableOpacity>
 
           {/* The four boxes only show the code; one real input lies over them. It has to have a size: Android
               won't focus or open the keyboard for a zero-height input, and tapping the boxes refocuses it. */}
@@ -207,6 +218,7 @@ function ErrorBox({ error }) {
 }
 
 const s = StyleSheet.create({
+  logo: { width: 68, height: 68, borderRadius: 22, backgroundColor: T.yellow, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: T.white, ...T.shadow },
   langRow: { flexDirection: 'row', gap: 10 },
   langPill: { flex: 1, alignItems: 'center', paddingVertical: 11, paddingHorizontal: 8, borderRadius: 24, borderWidth: 1, borderColor: T.onNavyLine, backgroundColor: T.onNavyGlass },
   langPillOn: { backgroundColor: T.yellow, borderColor: T.yellow },
@@ -221,7 +233,7 @@ const s = StyleSheet.create({
 
   help: { flexDirection: 'row', marginTop: 26, padding: 16, borderRadius: T.radius, backgroundColor: T.surface },
   helpText: { fontSize: 13, color: T.textMuted, lineHeight: 19 },
-  link: { color: T.navyDeep, fontWeight: '700', textDecorationLine: 'underline' },
+  helpLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, marginTop: 4 },
 
   sentTo: { fontSize: 15, color: T.textMuted, marginTop: 8, marginBottom: 22, lineHeight: 21 },
   otpRow: { flexDirection: 'row', justifyContent: 'center', gap: 14, marginBottom: 10 },

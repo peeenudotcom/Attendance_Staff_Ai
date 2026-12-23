@@ -311,6 +311,33 @@ export function ChoiceRow({ options, value, onChange }) {
   );
 }
 
+/**
+ * Branch choices, wrapping onto more lines as needed ('' = everyone, 'none' = people without a branch).
+ * Shows nothing when the company has no branches. `all: false` leaves out "All branches" (for picking a person's branch).
+ */
+export function BranchPicker({ branches, value, onChange, all = true, style }) {
+  const { t } = useLang();
+  if (!branches?.length) return null;
+  const options = [
+    ...(all ? [{ value: '', label: t('common.allBranches') }] : []),
+    ...branches.map((b) => ({ value: b.id, label: b.name })),
+    { value: all ? 'none' : '', label: t('common.noBranch') },
+  ];
+  return (
+    <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, style]}>
+      {options.map((o) => {
+        const on = o.value === (value || '');
+        return (
+          <TouchableOpacity key={o.value || 'all'} onPress={() => onChange(o.value)} activeOpacity={0.8} accessibilityState={{ selected: on }}
+            style={[s.choice, { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', paddingHorizontal: 16, paddingVertical: 9 }, on && s.choiceOn]}>
+            <Text style={[s.choiceText, on && { color: T.onYellow, fontWeight: '700' }]}>{o.label}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
 export const SectionTitle = ({ children, right, style }) => (
   <View style={[{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 6 }, style]}>
     <Text style={s.sectionTitle}>{children}</Text>{right}
@@ -336,7 +363,7 @@ const s = StyleSheet.create({
   subtitle: { color: T.onNavyMuted, fontSize: 15, marginTop: 4 },
   sheet: { flex: 1, backgroundColor: T.bg, borderTopLeftRadius: T.sheetRadius, borderTopRightRadius: T.sheetRadius, marginTop: -18, overflow: 'hidden', borderWidth: 1, borderBottomWidth: 0, borderColor: T.glassBorder },
 
-  segWrap: { flexDirection: 'row', alignSelf: 'flex-start', borderRadius: 14, backgroundColor: 'rgba(14,26,51,0.06)', padding: 3 },
+  segWrap: { flexDirection: 'row', alignSelf: 'flex-start', borderRadius: 14, backgroundColor: T.tint, padding: 3 },
   segItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, paddingHorizontal: 16, borderRadius: 10 },
   segOn: { backgroundColor: T.white, ...T.shadow },
   segText: { color: T.onNavyMuted, fontSize: 15, fontWeight: '600' },

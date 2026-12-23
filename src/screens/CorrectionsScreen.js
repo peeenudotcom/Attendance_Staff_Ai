@@ -30,7 +30,7 @@ export default function CorrectionsScreen({ navigation, route }) {
   const tRef = useRef(t);
   tRef.current = t;
   const { count } = useRequestsCount();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = ['admin', 'manager'].includes(user?.role); // admin or branch manager
   const preset = route?.params || {};
   const today = istToday();
   const oldest = addDays(today, -MAX_DAYS_BACK);

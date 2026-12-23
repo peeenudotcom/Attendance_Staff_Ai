@@ -6,6 +6,7 @@ import { notify } from '../../lib/push.js';
 import { assertNoOverlap, fmtLeaveDates, leaveDays, leaveFields, leaveView, LEAVE_TYPES } from '../../lib/leave.js';
 import { assertMonthsOpen, monthsBetween } from '../../lib/month-close.js';
 import { leaveBalance, usesBalance } from '../../lib/leave-balance.js';
+import { leadsOf } from '../../lib/team.js';
 
 export default route({
   // GET /api/leave (Bearer) -> the signed-in person's own leave requests, newest first, and their paid leave balance
@@ -37,7 +38,7 @@ export default route({
     const row = must(await db().from('leave_requests').insert({ ...fields, org_id: staff.org_id, staff_id: staff.id }).select('*').single());
 
     const weeklyOff = staff.org.weekly_off;
-    const admins = must(await db().from('staff').select('id, name, email').eq('org_id', staff.org_id).eq('role', 'admin').eq('active', true));
+    const admins = await leadsOf(staff); // admins, and the managers of their branch
     await Promise.all(admins.filter((a) => a.email && a.id !== staff.id).map((a) => sendLeaveRequestEmail({
       to: a.email, adminName: a.name, staffName: staff.name, dates: fmtLeaveDates(row.from_date, row.to_date),
       days: leaveDays(row, weeklyOff, holidays), typeLabel: LEAVE_TYPES[row.type], reason: row.reason,

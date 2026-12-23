@@ -8,9 +8,11 @@ import {
   Screen, AppHeader, Segmented, ViewToggle, WeekStrip, MonthGrid, Avatar, Chip, Button, StatRow, ListRow, Field,
   SectionTitle, Subtle, Divider, Empty, Loading, Card, Icon, T, STATUS_COLOR,
   istToday, addDays, weekOf, monthWeeks, shiftMonth,
+  BranchPicker,
 } from '../ui';
 import { useLang, fmtDay, fmtDayLong, fmtMonth, monthShort } from '../i18n';
 import '../i18n/strings/register';
+import '../i18n/strings/staff';
 import { useAuth } from '../context/AuthContext';
 import { useRequestsCount } from '../navigation/AppNavigator';
 import { attendanceAPI, companyAPI, holidaysAPI, leaveAPI, reportsAPI } from '../services/api';
@@ -59,7 +61,7 @@ const CHIP = {
 export default function RegisterScreen({ navigation, route }) {
   const { t } = useLang();
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = ['admin', 'manager'].includes(user?.role); // admin or branch manager
   const asStack = route?.params?.mode === 'team';
   const today = istToday();
 
@@ -117,6 +119,7 @@ export default function RegisterScreen({ navigation, route }) {
   // ---- Team ----
   const { count: reqCount, refresh: refreshCount } = useRequestsCount();
   const [teamDate, setTeamDate] = useState(today);
+  const [teamBranch, setTeamBranch] = useState(''); // '' = everyone, 'none' = no branch
   const [teamData, setTeamData] = useState(null);
   const [teamError, setTeamError] = useState('');
   const [detail, setDetail] = useState(null); // a person from the day report
@@ -125,13 +128,13 @@ export default function RegisterScreen({ navigation, route }) {
 
   const loadTeam = useCallback(async (d) => {
     try {
-      const res = await reportsAPI.day(d);
+      const res = await reportsAPI.day(d, teamBranch);
       setTeamData(res);
       setTeamError('');
     } catch (e) {
       setTeamError(e.message || t('common.couldNotLoad'));
     }
-  }, [t]);
+  }, [t, teamBranch]);
 
   // Reload whenever the screen comes into view (e.g. back from checking in) and when the month / date changes.
   useFocusEffect(useCallback(() => { if (mode === 'me') loadToday(); }, [mode, loadToday]));
@@ -145,6 +148,9 @@ export default function RegisterScreen({ navigation, route }) {
     refreshCount();
   }, [mode, teamDate, loadTeam, refreshCount]));
   useEffect(() => { setTeamData((d) => (d && d.date !== teamDate ? null : d)); }, [teamDate]);
+  const [teamBranches, setTeamBranches] = useState([]); // kept while a filtered day loads, so the picker doesn't jump
+  useEffect(() => { if (teamData?.branches) setTeamBranches(teamData.branches); }, [teamData]);
+  const pickBranch = (b) => { setTeamBranch(b); setTeamData(null); };
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -257,6 +263,9 @@ export default function RegisterScreen({ navigation, route }) {
             reqCount={reqCount}
             onRequests={() => goTab('Requests')}
             onOpen={setDetail}
+            branches={teamBranches}
+            branch={teamBranch}
+            onBranch={pickBranch}
           />
         )}
       </Screen>
@@ -487,7 +496,8 @@ function statusLine(t, p) {
 }
 
 function flagsOf(t, p, office) {
-  const away = office && p.checkInDistance != null && p.checkInDistance > office.radiusM;
+  const radius = p.officeRadiusM !== undefined ? p.officeRadiusM : office?.radiusM; // the person's branch office, else the company's
+  const away = radius != null && p.checkInDistance != null && p.checkInDistance > radius;
   return [
     p.noCheckOut && t('register.noCheckOut'),
     p.leftEarlyBy > 0 && t('register.leftEarly', { n: p.leftEarlyBy }),
@@ -495,7 +505,7 @@ function flagsOf(t, p, office) {
   ].filter(Boolean);
 }
 
-function TeamDay({ t, date, data, error, onRetry, reqCount, onRequests, onOpen }) {
+function TeamDay({ t, date, data, error, onRetry, reqCount, onRequests, onOpen, branches, branch, onBranch }) {
   const today = istToday();
   const isToday = date === today;
   const s = data?.summary;
@@ -503,6 +513,7 @@ function TeamDay({ t, date, data, error, onRetry, reqCount, onRequests, onOpen }
   return (
     <View>
       <Text style={st.teamTitle}>{isToday ? t('register.teamToday') : fmtDay(t, date)}</Text>
+      {data?.managerOf ? <Chip label={t('register.branchTeam', { name: data.managerOf.name })} tone="yellow" icon="map-pin" style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}
       <Subtle style={{ fontSize: 15, marginTop: 2 }}>{fmtDayLong(t, date)}</Subtle>
 
       <TouchableOpacity disabled={!reqCount} onPress={onRequests} activeOpacity={0.7} style={st.reqRow}>
@@ -511,6 +522,8 @@ function TeamDay({ t, date, data, error, onRetry, reqCount, onRequests, onOpen }
         </Text>
         {reqCount ? <Icon name="chevron-right" size={20} color={T.navyDeep} /> : null}
       </TouchableOpacity>
+
+      <BranchPicker branches={branches} value={branch} onChange={onBranch} style={{ marginBottom: 14 }} />
 
       {!data && !error && <Loading />}
       {!data && !!error && (
@@ -539,7 +552,7 @@ function TeamDay({ t, date, data, error, onRetry, reqCount, onRequests, onOpen }
       )}
 
       {!!data?.holiday && <Chip label={t('register.holidayName', { name: data.holiday })} tone="blue" icon="gift" style={{ marginTop: 14 }} />}
-      {data && !people.length && <Empty>{s?.off ? t('register.weeklyOffAll') : t('register.noStaff')}</Empty>}
+      {data && !people.length && <Empty>{data.managerOf === null ? t('register.noBranchYet') : branch || data.managerOf ? t('staff.noOneInBranch') : s?.off ? t('register.weeklyOffAll') : t('register.noStaff')}</Empty>}
 
       {people.map((p, i) => {
         const line = statusLine(t, p);
@@ -779,7 +792,7 @@ const st = StyleSheet.create({
   statusText: { fontSize: 14, fontWeight: '500' },
   flagText: { fontSize: 13, fontWeight: '600', color: T.red, marginTop: 4 },
 
-  sheetWrap: { flex: 1, backgroundColor: 'rgba(14,26,51,0.45)' },
+  sheetWrap: { flex: 1, backgroundColor: 'rgba(31,27,22,0.45)' },
   sheet: { backgroundColor: T.bg, borderTopLeftRadius: T.sheetRadius, borderTopRightRadius: T.sheetRadius, maxHeight: '88%' },
   sheetTitle: { fontSize: 18, fontWeight: '800', color: T.navyDeep },
   formName: { fontSize: 15, fontWeight: '600', color: T.navyDeep, marginTop: 4 },

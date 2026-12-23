@@ -5,6 +5,7 @@ import { notify } from '../../lib/push.js';
 import { fmtLeaveDates } from '../../lib/leave.js';
 import { assertMonthsOpen } from '../../lib/month-close.js';
 import { CORRECTION_KINDS, correctionFields, correctionView, correctionWhat } from '../../lib/corrections.js';
+import { leadsOf } from '../../lib/team.js';
 
 export default route({
   // GET /api/corrections (Bearer) -> the signed-in person's correction requests, newest first
@@ -22,7 +23,7 @@ export default route({
     if (pending.length) throw new HttpError(409, 'You already have a request waiting for this day');
     const row = must(await db().from('correction_requests').insert({ ...fields, org_id: staff.org_id, staff_id: staff.id, status: 'pending' }).select('*').single());
 
-    const admins = must(await db().from('staff').select('id, name, email').eq('org_id', staff.org_id).eq('role', 'admin').eq('active', true));
+    const admins = await leadsOf(staff); // admins, and the managers of their branch
     const others = admins.filter((a) => a.id !== staff.id);
     const date = fmtLeaveDates(row.date, row.date);
     await Promise.all(others.filter((a) => a.email).map((a) => sendCorrectionRequestEmail({

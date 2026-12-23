@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Switch, Alert, Linking, TouchableOpacity } from 'react-native';
 import Constants from 'expo-constants';
 import { remindersOn, setRemindersOn, registerForPush } from '../services/notifications';
-import { authAPI } from '../services/api';
+import { authAPI, companyAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useLang, LANGS, fmtDayYear } from '../i18n';
 import '../i18n/strings/profile';
@@ -22,9 +22,11 @@ const MenuIcon = ({ name }) => (
 export default function ProfileScreen({ navigation }) {
   const { user, logout } = useAuth();
   const { t, lang, setLang } = useLang();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = ['admin', 'manager'].includes(user?.role); // admin or branch manager
   const [reminders, setReminders] = useState(true);
   useEffect(() => { remindersOn().then(setReminders); }, []);
+  const [branch, setBranch] = useState(null); // their branch, if the company uses branches
+  useEffect(() => { companyAPI.get().then((c) => setBranch(c.myBranch || null)).catch(() => {}); }, []);
 
   const toggleReminders = async () => {
     const next = !reminders;
@@ -73,13 +75,14 @@ export default function ProfileScreen({ navigation }) {
     { icon: 'shield', label: t('profile.privacy'), onPress: () => Linking.openURL(PRIVACY_URL) },
   ].filter(Boolean);
 
-  const roleLabel = isAdmin ? t('common.admin') : t('common.staff');
+  const roleLabel = t(`common.${user?.role === 'admin' ? 'admin' : user?.role === 'manager' ? 'manager' : 'staff'}`);
   const subtitle = [roleLabel, user?.company?.name].filter(Boolean).join(' · ');
 
   return (
     <Screen header={<AppHeader title={user?.name || ''} subtitle={subtitle} />}>
       <InfoRow label={t('profile.phone')} value={user?.phone || t('profile.noPhone')} />
-      <InfoRow label={t('profile.email')} value={user?.email || t('profile.noEmail')} last />
+      <InfoRow label={t('profile.email')} value={user?.email || t('profile.noEmail')} last={!branch} />
+      {branch ? <InfoRow label={t('common.branch')} value={branch.name} last /> : null}
 
       <Divider style={{ marginVertical: 18 }} />
       <SectionTitle style={{ marginBottom: 12 }}>{t('common.language')}</SectionTitle>

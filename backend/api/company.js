@@ -1,8 +1,9 @@
 import { db, must } from '../lib/db.js';
 import { route, body, HttpError } from '../lib/http.js';
 import { coord } from '../lib/attendance.js';
-import { officeOf } from '../lib/geo.js';
+import { officeFor, officeOf } from '../lib/geo.js';
 import { shiftView } from '../lib/shifts.js';
+import { kioskView } from '../lib/kiosk.js';
 
 const view = (o) => ({
   id: o.id, name: o.name, logoUrl: o.logo_url, lateAfterMinutes: o.late_after_minutes, weeklyOff: o.weekly_off, office: officeOf(o),
@@ -20,8 +21,11 @@ export default route({
   // must be at the office (so the app can warn before the selfie), and `myShift` their shift (null = company late time).
   GET: (req, { staff }) => ({
     ...view(staff.org),
-    lockApplies: !!officeOf(staff.org) && !staff.location_free,
+    lockApplies: !!officeFor(staff) && !staff.location_free,
     myShift: staff.shift ? shiftView(staff.shift) : null, // for the app's check-in / check-out reminders
+    // their branch, and whether check-in there is by scanning the branch kiosk (kiosk.on: the app offers the scan,
+    // kiosk.qrRequired: check-in only works with a scan)
+    myBranch: staff.branch ? { id: staff.branch.id, name: staff.branch.name, kiosk: kioskView(staff.branch) } : null,
   }),
 
   // PATCH /api/company { name?, lateAfterMinutes?, weeklyOff? (0 = Sunday … 6, or null),
