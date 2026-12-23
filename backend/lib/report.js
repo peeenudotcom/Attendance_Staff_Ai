@@ -52,7 +52,8 @@ export async function buildMonth(org, monthParam, { staffId = null } = {}) {
   const weeklyOff = org.weekly_off;
   let staffQ = db().from('staff').select('*').eq('org_id', org.id);
   if (staffId) staffQ = staffQ.eq('id', staffId);
-  const staff = must(await staffQ.order('name')).filter((s) => inMonth(s, days[0], days[days.length - 1]));
+  // People who don't mark attendance are left out of the company's sheet (their own month view still works).
+  const staff = must(await staffQ.order('name')).filter((s) => inMonth(s, days[0], days[days.length - 1]) && (staffId || !s.no_attendance));
   let rowsQ = db().from('attendance').select('id, staff_id, date, status, check_in_at, check_out_at, worked_minutes, check_in_edited_by, check_out_edited_by, admin_note')
     .eq('org_id', org.id).gte('date', days[0]).lte('date', days[days.length - 1]);
   if (staffId) rowsQ = rowsQ.eq('staff_id', staffId);

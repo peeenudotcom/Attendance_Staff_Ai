@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLang } from '../i18n';
 import { Icon, T } from '../ui';
 import { useBottomInset } from '../utils/safeArea';
-import { correctionsAPI, leaveAPI } from '../services/api';
+import { correctionsAPI, leaveAPI, phoneChangesAPI } from '../services/api';
 
 import LoginScreen from '../screens/LoginScreen';
 import CreateBusinessScreen from '../screens/CreateBusinessScreen';
@@ -23,6 +23,8 @@ import ProfileScreen from '../screens/ProfileScreen';
 import MarkAttendanceScreen from '../screens/MarkAttendanceScreen';
 import CorrectionsScreen from '../screens/CorrectionsScreen';
 import PayslipsScreen from '../screens/PayslipsScreen';
+import MyDetailsScreen from '../screens/MyDetailsScreen';
+import AnnouncementsScreen from '../screens/AnnouncementsScreen';
 import { onNotificationTap, registerForPush } from '../services/notifications';
 
 const navigationRef = createNavigationContainerRef();
@@ -39,8 +41,8 @@ function RequestsCountProvider({ isAdmin, children }) {
   const refresh = useCallback(async () => {
     if (!isAdmin) return;
     try {
-      const [l, c] = await Promise.all([leaveAPI.company(), correctionsAPI.company()]);
-      setCount((l.pending?.length || 0) + (c.pending?.length || 0));
+      const [l, c, p] = await Promise.all([leaveAPI.company(), correctionsAPI.company(), phoneChangesAPI.list().catch(() => null)]);
+      setCount((l.pending?.length || 0) + (c.pending?.length || 0) + (p?.pending?.length || 0));
     } catch { /* keep the last count */ }
   }, [isAdmin]);
   useEffect(() => {
@@ -130,6 +132,8 @@ export default function AppNavigator() {
               <Stack.Screen name="MarkAttendance" component={MarkAttendanceScreen} options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
               <Stack.Screen name="Corrections" component={CorrectionsScreen} options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="Payslips" component={PayslipsScreen} options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="MyDetails" component={MyDetailsScreen} options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="Announcements" component={AnnouncementsScreen} options={{ animation: 'slide_from_right' }} />
               {/* Notification taps still use the old names: Team opens the Register's team view, Leave opens Requests for admins. */}
               <Stack.Screen name="Team" component={RegisterScreen} initialParams={{ mode: 'team' }} options={{ animation: 'slide_from_right' }} />
               {isAdmin && <Stack.Screen name="Leave" component={RequestsScreen} options={{ animation: 'slide_from_right' }} />}

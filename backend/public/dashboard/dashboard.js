@@ -26,7 +26,8 @@ const RIGHT_LABELS = {
   approve: ['Approve requests', 'Approve or reject leave and attendance corrections'],
   attendance: ['Fix attendance', 'Add a missed check-in or check-out, correct times'],
   staff: ['Add and edit staff', 'Add people to their team and edit their details (not roles)'],
-  pay: ['See pay', 'See salaries on Staff and the Salary page for their team'],
+  pay: ['See pay', 'See salaries and bank details on Staff, and the Salary page, for their team'],
+  announce: ['Send announcements', 'Send messages to their team (app, notification, email, WhatsApp if ticked)'],
 };
 const DEFAULT_RIGHTS = ['approve', 'attendance'];
 const teamLabel = () => (state.user.teamWholeBranch !== false && state.myBranch ? state.myBranch.name : 'your team');
@@ -200,8 +201,9 @@ async function start() {
   $('clients-tab').classList.toggle('hidden', !state.user.platformAdmin);
   // Managers: their team's Today, Monthly sheet, Requests and Staff, and what their rights allow. Never settings;
   // salary only with the pay right.
-  const hiddenFor = (v) => isManager() && (v === 'settings' || (v === 'salary' && !can('pay')));
-  for (const v of ['salary', 'settings']) document.querySelector(`.tab[data-view=${v}]`).classList.toggle('hidden', hiddenFor(v));
+  const hiddenFor = (v) => isManager() && (v === 'settings' || (v === 'salary' && !can('pay')) || (v === 'announce' && !can('announce')));
+  applyBrand(state.company.brand);
+  for (const v of ['salary', 'settings', 'announce']) document.querySelector(`.tab[data-view=${v}]`).classList.toggle('hidden', hiddenFor(v));
   if (isManager()) $('company-name').textContent = `${state.company.name} · ${teamLabel()}`;
   const fromHash = location.hash.slice(1);
   const allowed = (v) => VIEWS[v] && (v !== 'clients' || state.user.platformAdmin) && !hiddenFor(v);
@@ -369,7 +371,8 @@ const leaveDates = (r) => (r.from === r.to ? shortDate(r.from) : `${shortDate(r.
 
 async function refreshLeaveBadge(count) {
   try {
-    const n = count ?? ((await api('/leave/company')).pending.length + (await api('/corrections/company')).pending.length);
+    const n = count ?? ((await api('/leave/company')).pending.length + (await api('/corrections/company')).pending.length
+      + ((await api('/phone-changes').catch(() => null))?.pending.length ?? 0));
     $('leave-badge').textContent = n;
     $('leave-badge').classList.toggle('hidden', !n);
   } catch { /* the badge is a convenience */ }
@@ -382,9 +385,9 @@ async function viewLeave(root) {
   root.replaceChildren(h('div', { class: 'view-head' }, h('h2', {}, 'Requests'), h('div', { class: 'spacer' }),
     h('span', { class: 'muted' }, 'Staff ask for leave and attendance corrections in the Haazri app')), body);
   loading(body);
-  let data; let fixes;
-  try { [data, fixes] = await Promise.all([api('/leave/company'), api('/corrections/company')]); } catch (err) { return failed(body, err); }
-  refreshLeaveBadge(data.pending.length + fixes.pending.length);
+  let data; let fixes; let phones;
+  try { [data, fixes, phones] = await Promise.all([api('/leave/company'), api('/corrections/company'), api('/phone-changes').catch(() => ({ pending: [], recent: [] }))]); } catch (err) { return failed(body, err); }
+  refreshLeaveBadge(data.pending.length + fixes.pending.length + phones.pending.length);
 
   const decide = async (r, approve) => {
     let note = null;
@@ -405,8 +408,10 @@ async function viewLeave(root) {
       if (note === null) return;
     }
     try {
-      await api(`/corrections/${r.id}/decide`, { method: 'POST', body: { approve, note } });
-      toast(approve ? `Approved: ${r.staffName}'s attendance updated` : `${r.staffName}'s correction not approved`);
+      const res = await api(`/corrections/${r.id}/decide`, { method: 'POST', body: { approve, note } });
+      // "Other" without times can't be applied automatically: the approver fixes the day by hand.
+      if (res.fixDay) alert(`Approved. ${r.staffName} gave no times, so fix ${shortDate(r.date)} yourself: Today → pick that date → Edit day next to ${r.staffName}.`);
+      else toast(approve ? `Approved: ${r.staffName}'s attendance updated` : `${r.staffName}'s correction not approved`);
       viewLeave(root);
     } catch (err) { toast(err.message); }
   };
@@ -421,7 +426,7 @@ async function viewLeave(root) {
   const fixTimes = (r) => [r.checkIn ? `In ${r.checkIn}` : null, r.checkOut ? `Out ${r.checkOut}` : null].filter(Boolean).join(' · ');
   const fixRow = (r, actions) => h('tr', {},
     h('td', { class: 'person' }, h('b', {}, r.staffName), h('small', {}, asked(r))),
-    h('td', {}, h('b', {}, shortDate(r.date)), h('small', { class: 'dist' }, `${r.label} · ${fixTimes(r)}`)),
+    h('td', {}, h('b', {}, shortDate(r.date)), h('small', { class: 'dist' }, [r.label, fixTimes(r) || (r.kind === 'other' ? 'no times given' : '')].filter(Boolean).join(' · '))),
     h('td', { class: 'place hide-sm' }, r.reason, r.decisionNote ? h('small', { class: 'dist' }, `Note: ${r.decisionNote}`) : null),
     h('td', {}, h('span', { class: `pill ${CORRECTION_PILL[r.status]}` }, LEAVE_WORD[r.status])),
     h('td', {}, h('div', { class: 'actions' }, actions)));
@@ -439,7 +444,21 @@ async function viewLeave(root) {
       : r.status === 'rejected' ? h('button', { class: 'btn ghost small', onclick: () => decide(r, true) }, 'Approve') : null)), 'Nothing yet.');
   const fixRecent = table(fixes.recent.map((r) => fixRow(r, null)), 'Nothing yet.');
 
+  const decidePhone = async (r, approve) => {
+    if (approve && !confirm(`Change ${r.staffName}'s sign-in number from ${r.oldPhone} to ${r.newPhone}? They will sign in with the new number from now on.`)) return;
+    try { await api(`/phone-changes/${r.id}/decide`, { method: 'POST', body: { approve } }); toast(approve ? `${r.staffName}'s number changed` : 'Not changed'); viewLeave(root); } catch (err) { toast(err.message); }
+  };
+  const phoneRow = (r, actions) => h('tr', {},
+    h('td', { class: 'person' }, h('b', {}, r.staffName), h('small', {}, `Asked ${new Date(r.askedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`)),
+    h('td', {}, h('b', {}, r.newPhone), h('small', { class: 'dist' }, `now ${r.oldPhone} · new number checked with a WhatsApp code`)),
+    h('td', {}, h('div', { class: 'actions' }, actions)));
+  const phonePending = phones.pending.length ? [h('h3', { class: 'sub' }, `Phone number changes waiting (${phones.pending.length})`),
+    table(phones.pending.map((r) => phoneRow(r, !can('approve') ? ownerDecides.cloneNode(true) : [
+      h('button', { class: 'btn small', onclick: () => decidePhone(r, true) }, 'Approve'),
+      h('button', { class: 'btn ghost small', onclick: () => decidePhone(r, false) }, 'Reject')])), '')] : [];
+
   body.replaceChildren(
+    ...phonePending,
     h('h3', { class: 'sub' }, `Attendance corrections waiting (${fixes.pending.length})`), fixPending,
     h('h3', { class: 'sub' }, `Leave waiting (${data.pending.length})`), pending,
     h('h3', { class: 'sub' }, 'Earlier corrections'), fixRecent,
@@ -681,7 +700,8 @@ async function viewStaff(root, showOff = false) {
     h('td', { class: 'person' }, h('b', {}, s.name), h('small', {}, [s.designation, s.department].filter(Boolean).join(' · '))),
     h('td', { class: 'num' }, s.phone),
     h('td', { class: 'hide-sm' }, s.email || '—'),
-    h('td', {}, !s.active ? h('span', { class: 'pill inactive' }, 'Switched off') : s.role === 'admin' ? h('span', { class: 'pill admin' }, 'Admin') : s.role === 'manager' ? h('span', { class: 'pill admin' }, 'Manager') : h('span', { class: 'pill present' }, 'Staff'),
+    h('td', {}, s.deletedAt && !s.active ? h('span', { class: 'pill inactive', title: 'They deleted their account. Switch on within 30 days to undo.' }, 'Deleted') : !s.active ? h('span', { class: 'pill inactive' }, 'Switched off') : s.role === 'admin' ? h('span', { class: 'pill admin' }, 'Admin') : s.role === 'manager' ? h('span', { class: 'pill admin' }, 'Manager') : h('span', { class: 'pill present' }, 'Staff'),
+      s.noAttendance ? h('small', { class: 'tag', title: 'Not on Today, the Monthly sheet or Salary' }, 'No attendance') : null,
       s.locationFree && state.company.office ? h('small', { class: 'tag', title: 'Can check in away from the office' }, 'Anywhere') : null,
       s.shiftId ? h('small', { class: 'tag' }, state.shifts.find((x) => x.id === s.shiftId)?.name || 'Shift') : null,
       s.branchId && !state.branch && branchName(s.branchId) ? h('small', { class: 'tag' }, branchName(s.branchId)) : null,
@@ -689,7 +709,8 @@ async function viewStaff(root, showOff = false) {
     h('td', { class: 'hide-sm' }, s.lastLoginAt ? new Date(s.lastLoginAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Never'),
     h('td', {}, isManager() && (!can('staff') || s.role !== 'staff' || s.id === state.user.id) ? null : h('div', { class: 'actions' },
       h('button', { class: 'btn ghost small', onclick: () => staffForm(s, () => viewStaff(root, showOff), data.staff) }, 'Edit'),
-      s.active && s.id !== state.user.id && !isManager() ? h('button', { class: 'btn ghost small', onclick: () => resendInvite(s) }, 'Send invite') : null,
+      s.active && s.id !== state.user.id && !isManager() && s.email ? h('button', { class: 'btn ghost small', onclick: () => resendInvite(s) }, 'Send invite') : null,
+      s.active && s.id !== state.user.id ? h('button', { class: 'btn ghost small', title: 'For someone who gets no WhatsApp or email code', onclick: () => giveCode(s) }, 'Sign-in code') : null,
       s.id !== state.user.id ? h('button', { class: 'btn ghost small', onclick: () => setActive(s, !s.active, () => viewStaff(root, showOff)) }, s.active ? 'Switch off' : 'Switch on') : null)),
   ));
   body.replaceChildren(h('div', { class: 'card scroll' }, h('table', {},
@@ -723,11 +744,22 @@ async function staffForm(s, onDone, all) {
       h('span', {}, h('b', {}, label), h('small', {}, hint)))));
   const f = (label, name, value = '', attrs = {}) => h('label', { class: 'field' }, h('span', {}, label), h('input', { name, value: value ?? '', ...attrs }));
   const msg = h('p', { class: 'msg' });
+  // Personal details staff fill in themselves in the app (You → My details); bank only for admins and pay managers.
+  const seeBank = admin || can('pay');
+  const personalBox = isNew ? null : h('details', { class: 'mgr-box' }, h('summary', {}, h('b', {}, 'Personal details'), h('small', { class: 'muted' }, ' · staff fill these in themselves in the app')),
+    s.photoUrl ? h('img', { src: s.photoUrl, alt: '', class: 'staff-photo' }) : null,
+    h('div', { class: 'row2' }, f('Date of birth', 'birthDate', s.birthDate, { type: 'date' }), f('Home address', 'homeAddress', s.homeAddress)),
+    h('div', { class: 'row2' }, f('Emergency contact', 'emergencyName', s.emergencyName, { placeholder: 'Name' }), f('Emergency number', 'emergencyPhone', s.emergencyPhone, { inputmode: 'numeric' })),
+    seeBank ? [
+      s.bankChangedAt ? h('p', { class: 'hint warn' }, `Bank details last changed ${whenText(s.bankChangedAt)}. Check with ${s.name} before paying.`) : null,
+      h('div', { class: 'row2' }, f('Account holder', 'bankHolder', s.bankHolder), f('Account number', 'bankAccount', s.bankAccount, { inputmode: 'numeric' })),
+      h('div', { class: 'row2' }, f('IFSC', 'bankIfsc', s.bankIfsc, { placeholder: 'e.g. HDFC0001234' }), f('Bank name', 'bankName', s.bankName)),
+      f('UPI ID', 'upi', s.upi, { placeholder: 'name@bank' })] : null);
   const form = h('form', {},
     f('Full name *', 'name', s?.name, { required: true }),
     h('div', { class: 'row2' },
       f('Phone *', 'phone', s?.phone, { required: true, inputmode: 'numeric', maxlength: 14 }),
-      f('Email * (sign-in codes go here)', 'email', s?.email, { required: true, type: 'email' })),
+      f('Email (optional; sign-in codes also go here)', 'email', s?.email, { type: 'email' })),
     h('div', { class: 'row2' }, f('Designation', 'designation', s?.designation), f('Department', 'department', s?.department)),
     admin || can('pay') ? h('div', { class: 'row2' },
       h('label', { class: 'field' }, h('span', {}, 'Pay type'),
@@ -746,6 +778,9 @@ async function staffForm(s, onDone, all) {
     admin && state.branches.length ? h('label', { class: 'field' }, h('span', {}, 'Branch'),
       h('select', { name: 'branchId' }, h('option', { value: '', selected: !(s ? s.branchId : state.branch && state.branch !== 'none') }, 'No branch'),
         state.branches.map((b) => h('option', { value: b.id, selected: s ? s.branchId === b.id : state.branch === b.id }, b.name)))) : null,
+    admin ? h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'noAttendance', checked: !!s?.noAttendance }),
+      h('span', {}, h('b', {}, 'Doesn’t mark attendance'), h('small', {}, 'For the owner or anyone who doesn’t check in. They stay off Today, the Monthly sheet, Salary and the morning summary, but can still manage everything.'))) : null,
+    personalBox,
     h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'locationFree', checked: !!s?.locationFree }),
       h('span', {}, h('b', {}, 'Can check in from anywhere'), h('small', {}, 'For field or sales staff. Others must be at the office when location lock is on.'))),
     !isNew && state.company.faceMatch ? h('div', { class: 'field' }, h('span', {}, 'Face photo'),
@@ -766,7 +801,11 @@ async function staffForm(s, onDone, all) {
     e.preventDefault();
     const btn = e.submitter; btn.disabled = true; msg.textContent = '';
     const fd = new FormData(form);
-    const body = { ...Object.fromEntries(fd), locationFree: form.elements.locationFree.checked };
+    const body = { ...Object.fromEntries(fd), locationFree: form.elements.locationFree.checked, ...(admin ? { noAttendance: !!form.elements.noAttendance?.checked } : {}) };
+    // Only send personal details that changed, so an untouched form doesn't re-date bank details.
+    for (const k of ['birthDate', 'homeAddress', 'emergencyName', 'emergencyPhone', 'bankHolder', 'bankAccount', 'bankIfsc', 'bankName', 'upi']) {
+      if (body[k] !== undefined && (body[k] || '') === (s?.[k] || '')) delete body[k];
+    }
     delete body.team; delete body.right; delete body.teamWholeBranch;
     if (admin) {
       if (body.role === 'manager') {
@@ -786,12 +825,24 @@ async function staffForm(s, onDone, all) {
   openModal([h('h3', {}, isNew ? 'Add staff' : `Edit ${s.name}`), form]);
 }
 
+async function giveCode(s) {
+  if (!confirm(`Give ${s.name} a one-time sign-in code? Read it out to them in person (never share it on a call you didn't make). It works once, for 10 minutes.`)) return;
+  try {
+    const r = await api(`/staff/${s.id}/sign-in-code`, { method: 'POST' });
+    openModal([h('h3', {}, `Sign-in code for ${r.name}`),
+      h('p', { class: 'big-code' }, r.code),
+      h('p', { class: 'hint' }, `They open Haazri, enter their number (${s.phone}), tap Continue and type this code. It works once, for ${r.validMinutes} minutes. It's recorded that you gave it.`),
+      h('div', { class: 'foot' }, h('button', { class: 'btn', type: 'button', onclick: closeModal }, 'Done'))]);
+  } catch (err) { toast(err.message); }
+}
+
 async function resendInvite(s) {
   try { await api(`/staff/${s.id}/invite`, { method: 'POST' }); toast(`Invite sent to ${s.email}`); } catch (err) { toast(err.message); }
 }
 
 async function setActive(s, active, onDone) {
   if (!active && !confirm(`Switch off ${s.name}? They won't be able to sign in. Their attendance history is kept.`)) return;
+  if (active && s.deletedAt && !confirm(`${s.name} deleted their account. Switch it back on? Their account and details stay, and they can sign in again.`)) return;
   try { await api(`/staff/${s.id}`, { method: 'PATCH', body: { active } }); toast(active ? `${s.name} switched on` : `${s.name} switched off`); onDone(); } catch (err) { toast(err.message); }
 }
 
@@ -849,7 +900,7 @@ function viewSettings(root) {
       msg.className = 'msg ok'; msg.textContent = 'Saved.';
     } catch (err) { msg.textContent = err.message; } finally { btn.disabled = false; }
   });
-  root.replaceChildren(h('div', { class: 'view-head' }, h('h2', {}, 'Settings')), h('div', { class: 'settings' }, form, holidaysCard(), officeCard(), branchesCard(), shiftsCard()));
+  root.replaceChildren(h('div', { class: 'view-head' }, h('h2', {}, 'Settings')), h('div', { class: 'settings' }, form, brandingCard(), holidaysCard(), officeCard(), branchesCard(), shiftsCard()));
 }
 
 function officeCard(note = '') {
@@ -1199,8 +1250,13 @@ async function viewClients(root) {
     h('td', { class: 'person' }, h('b', {}, c.name), h('small', {}, `Since ${new Date(c.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`)),
     h('td', { class: 'num' }, c.staffCount),
     h('td', {}, h('span', { class: `pill ${c.active ? 'present' : 'inactive'}` }, c.active ? 'Active' : 'Paused')),
-    h('td', {}, h('div', { class: 'actions' }, c.id === state.company.id ? h('span', { class: 'muted' }, 'Your company') :
-      h('button', { class: 'btn ghost small', onclick: () => pauseCompany(c, () => viewClients(root)) }, c.active ? 'Pause' : 'Resume'))),
+    h('td', {}, h('div', { class: 'actions' },
+      // Company logo and colour: when on, their admins get Settings → Branding.
+      h('button', { class: 'btn ghost small', title: 'Company logo and colour (their Settings → Branding)', onclick: async () => {
+        try { await api(`/companies/${c.id}`, { method: 'PATCH', body: { brandingEnabled: !c.brandingEnabled } }); toast(`Branding ${c.brandingEnabled ? 'off' : 'on'} for ${c.name}`); viewClients(root); } catch (err) { toast(err.message); }
+      } }, c.brandingEnabled ? 'Branding: on' : 'Branding: off'),
+      c.id === state.company.id ? h('span', { class: 'muted' }, 'Your company')
+        : h('button', { class: 'btn ghost small', onclick: () => pauseCompany(c, () => viewClients(root)) }, c.active ? 'Pause' : 'Resume'))),
   ));
   body.replaceChildren(h('div', { class: 'card scroll' }, h('table', {},
     h('thead', {}, h('tr', {}, h('th', {}, 'Company'), h('th', { class: 'num' }, 'Staff'), h('th', {}, 'Status'), h('th', {}))),
@@ -1236,7 +1292,112 @@ async function pauseCompany(c, onDone) {
   try { await api(`/companies/${c.id}`, { method: 'PATCH', body: { active: !c.active } }); toast(c.active ? `${c.name} paused` : `${c.name} resumed`); onDone(); } catch (err) { toast(err.message); }
 }
 
-const VIEWS = { today: viewToday, month: viewMonth, leave: viewLeave, salary: viewSalary, staff: viewStaff, settings: viewSettings, clients: viewClients };
+// ---------- Announcements ----------
+
+async function viewAnnounce(root) {
+  const body = h('div');
+  root.replaceChildren(h('div', { class: 'view-head' }, h('h2', {}, 'Announcements'), h('div', { class: 'spacer' }),
+    h('span', { class: 'muted' }, 'Sudden holidays, urgent changes, anything everyone must know')), body);
+  loading(body);
+  let data;
+  try { data = await api('/announcements'); } catch (err) { return failed(body, err); }
+  const msg = h('p', { class: 'msg' });
+  const managers = isManager() ? [] : (await api('/staff').catch(() => ({ staff: [] }))).staff.filter((x) => x.role === 'manager' && x.active);
+  const who = isManager() ? null : h('select', { name: 'who' },
+    h('option', { value: 'all' }, 'Everyone'),
+    state.branches.map((b) => h('option', { value: `branch:${b.id}` }, `Branch: ${b.name}`)),
+    managers.map((m) => h('option', { value: `team:${m.id}` }, `${m.name}'s team`)));
+  const holidayBox = isManager() ? null : h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'isHoliday', onchange: (e) => { holidayDate.classList.toggle('hidden', !e.target.checked); } }),
+    h('span', {}, h('b', {}, 'Also mark a day as a holiday'), h('small', {}, 'For everyone: attendance, reminders and salary treat it as a day off.')));
+  const holidayDate = h('input', { type: 'date', name: 'holidayDate', class: 'hidden', min: istToday() });
+  const waBox = h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'whatsapp', disabled: !state.company.whatsappAnnounce }),
+    h('span', {}, h('b', {}, 'Also send on WhatsApp'), h('small', {}, state.company.whatsappAnnounce
+      ? 'Best for urgent news. Meta charges a small amount per message (about ₹0.10–0.15 each).'
+      : 'Not set up yet: the WhatsApp announcement template must be approved first (ask Claude).')));
+  const form = h('form', { class: 'card form-card' },
+    h('h3', {}, 'New announcement'),
+    h('label', { class: 'field' }, h('span', {}, 'Message'), h('textarea', { name: 'message', rows: 4, maxlength: 1000, required: true, placeholder: 'e.g. The office is closed tomorrow because of the strike. Work from home if you can.' })),
+    who ? h('label', { class: 'field' }, h('span', {}, 'Send to'), who) : h('p', { class: 'hint' }, 'Goes to your team.'),
+    holidayBox, holidayDate, waBox,
+    h('p', { class: 'hint' }, 'Everyone gets it in the app (a banner until they tap Got it), as a phone notification and by email.'),
+    msg, h('button', { class: 'btn', type: 'submit' }, 'Send'));
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.submitter; msg.className = 'msg'; msg.textContent = '';
+    const v = new FormData(form);
+    const [audience, audienceId] = String(v.get('who') || 'all').split(':');
+    if (form.elements.isHoliday?.checked && audience !== 'all') { msg.textContent = 'A holiday is for the whole company: send it to Everyone.'; return; }
+    if (form.elements.isHoliday?.checked && !v.get('holidayDate')) { msg.textContent = 'Choose the holiday date.'; return; }
+    if (!confirm('Send this announcement now?')) return;
+    btn.disabled = true;
+    try {
+      const r = await api('/announcements', { method: 'POST', body: { message: v.get('message'), audience, audienceId: audienceId || null,
+        holidayDate: form.elements.isHoliday?.checked ? v.get('holidayDate') : null, whatsapp: !!form.elements.whatsapp.checked } });
+      toast(`Sent to ${r.sentTo} ${r.sentTo === 1 ? 'person' : 'people'}${r.whatsapp ? ', also on WhatsApp' : ''}`);
+      viewAnnounce(root);
+    } catch (err) { msg.textContent = err.message; btn.disabled = false; }
+  });
+  const sent = (data.sent || []).map((a) => h('div', { class: 'card ann' },
+    h('div', { class: 'ann-head' }, h('b', {}, a.audience === 'all' ? 'Everyone' : a.audience === 'branch' ? `Branch: ${a.audienceName || ''}` : `${a.audienceName || ''}'s team`),
+      h('span', { class: 'muted' }, ` · ${whenText(a.createdAt)} · by ${a.from || '—'}`), a.whatsapp ? h('small', { class: 'tag' }, 'WhatsApp') : null,
+      a.holidayDate ? h('small', { class: 'tag' }, `Holiday ${shortDate(a.holidayDate)}`) : null),
+    h('p', { class: 'ann-body' }, a.message),
+    h('p', { class: a.seen === a.total ? 'hint ok' : 'hint' }, `Seen by ${a.seen} of ${a.total}`,
+      a.notSeen?.length ? h('small', { class: 'dist' }, `Not seen yet: ${a.notSeen.join(', ')}`) : null)));
+  body.replaceChildren(form, h('h3', { class: 'sub' }, 'Sent'), sent.length ? h('div', {}, sent) : h('div', { class: 'card empty' }, 'Nothing sent yet.'));
+}
+
+// ---------- Branding ----------
+
+/** Uses the company's brand colour for the dashboard's accent (Haazri's colours otherwise). */
+function applyBrand(brand) {
+  const root = document.documentElement.style;
+  // A light brand colour (dark text on it) is too faint for text and outlines on white: those use dark text instead.
+  const ink = brand?.color && brand.onColor === '#FFFFFF' ? brand.color : '#2A1418';
+  if (brand?.color) { root.setProperty('--maroon', brand.color); root.setProperty('--maroon-dark', brand.color); root.setProperty('--on-accent', brand.onColor); root.setProperty('--ink-accent', ink); }
+  else { for (const v of ['--maroon', '--maroon-dark', '--on-accent', '--ink-accent']) root.removeProperty(v); }
+  const logo = document.querySelector('header img, .top img');
+  if (logo) logo.src = brand?.logoUrl || '/logo.svg';
+}
+
+function brandingCard() {
+  const c = state.company;
+  if (!c.brandingAllowed) return null;
+  const msg = h('p', { class: 'msg' });
+  const preview = h('div', { class: 'brand-preview' });
+  const color = h('input', { type: 'color', value: c.brandColor || '#802534' });
+  const draw = () => preview.replaceChildren(
+    c.logoUrl ? h('img', { src: c.logoUrl, alt: '' }) : h('span', { class: 'muted' }, 'No logo yet'),
+    h('button', { class: 'btn small', type: 'button', style: `background:${color.value};color:${textOnHex(color.value)}` }, 'Check In'));
+  draw(); color.addEventListener('input', draw);
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg' });
+  file.addEventListener('change', async () => {
+    const f0 = file.files[0]; if (!f0) return;
+    if (f0.size > 600 * 1024) { msg.textContent = 'Use an image under 600 KB.'; return; }
+    const data = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f0); });
+    try { const r = await api('/branding', { method: 'POST', body: { logo: data } }); c.logoUrl = r.logoUrl; state.company = await api('/company'); applyBrand(state.company.brand); draw(); toast('Logo saved'); }
+    catch (err) { msg.textContent = err.message; }
+  });
+  return h('div', { class: 'card form-card' },
+    h('h3', {}, 'Branding'),
+    h('p', { class: 'hint' }, 'Your logo and colour in the Haazri app (after staff sign in), this dashboard, payslips and announcement emails. Status colours (present, late, absent) never change.'),
+    h('label', { class: 'field' }, h('span', {}, 'Logo (PNG or JPG, under 600 KB; a wide logo on a clear background works best)'), file),
+    c.logoUrl ? h('button', { class: 'link-btn', type: 'button', onclick: async () => { try { await api('/branding', { method: 'DELETE' }); c.logoUrl = null; state.company = await api('/company'); applyBrand(state.company.brand); draw(); } catch (err) { msg.textContent = err.message; } } }, 'Remove logo') : null,
+    h('label', { class: 'field' }, h('span', {}, 'Brand colour'), color),
+    preview, msg,
+    h('div', { class: 'actions' },
+      h('button', { class: 'btn', type: 'button', onclick: async () => { try { state.company = await api('/company', { method: 'PATCH', body: { brandColor: color.value } }); applyBrand(state.company.brand); toast('Colour saved'); } catch (err) { msg.textContent = err.message; } } }, 'Save colour'),
+      c.brandColor ? h('button', { class: 'btn ghost', type: 'button', onclick: async () => { try { state.company = await api('/company', { method: 'PATCH', body: { brandColor: null } }); applyBrand(state.company.brand); color.value = '#802534'; draw(); toast('Back to Haazri colours'); } catch (err) { msg.textContent = err.message; } } }, 'Use Haazri colours') : null));
+}
+
+/** Black or white text on a colour, whichever reads better (same rule as the server). */
+function textOnHex(hex) {
+  const lin = (i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * lin(1) + 0.7152 * lin(3) + 0.0722 * lin(5);
+  return 1.05 / (L + 0.05) >= (L + 0.05) / 0.05 ? '#FFFFFF' : '#1F1B16';
+}
+
+const VIEWS = { today: viewToday, month: viewMonth, leave: viewLeave, salary: viewSalary, staff: viewStaff, announce: viewAnnounce, settings: viewSettings, clients: viewClients };
 
 // ---------- boot ----------
 if (localStorage.getItem(TOKEN_KEY)) start(); else showAuth();

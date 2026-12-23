@@ -3,11 +3,11 @@
 import React from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, RefreshControl, TextInput, ActivityIndicator, StatusBar,
-  KeyboardAvoidingView, Platform,
+  KeyboardAvoidingView, Platform, Image, Modal, Pressable,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { T, AVATAR_TINTS } from './tokens';
+import { T, AVATAR_TINTS, BRAND } from './tokens';
 import { weekdayShort, useLang } from '../i18n';
 import { istToday } from './dates';
 
@@ -17,8 +17,9 @@ export * from './dates';
 /** A line icon (Feather set: calendar, file-text, users, user, check, x, clock, search, plus, chevron-right…). */
 export const Icon = ({ name, size = 22, color = T.text, style }) => <Feather name={name} size={size} color={color} style={style} />;
 
-/** Initials in a soft coloured circle. */
-export function Avatar({ name = '', size = 40, style }) {
+/** Their profile photo (You → My details), or initials in a soft coloured circle. */
+export function Avatar({ name = '', size = 40, style, uri }) {
+  if (uri) return <Image source={{ uri }} style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: T.surface }, style]} accessibilityIgnoresInvertColors />;
   const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || '?';
   let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return (
@@ -42,7 +43,9 @@ export function AppHeader({ title, subtitle, right, children, avatarName, onAvat
           <TouchableOpacity onPress={onBack} hitSlop={12} style={s.backBtn} accessibilityLabel={t('common.back')}>
             <Icon name="chevron-left" size={26} color={T.onNavy} />
           </TouchableOpacity>
-        ) : <Text style={s.brand}>{t('common.appName')}</Text>}
+        ) : BRAND.logoUrl
+          ? <Image source={{ uri: BRAND.logoUrl }} style={s.brandLogo} resizeMode="contain" accessibilityLabel={BRAND.name || t('common.appName')} />
+          : <Text style={s.brand}>{t('common.appName')}</Text>}
         {avatarName !== undefined && (
           <TouchableOpacity onPress={onAvatarPress} disabled={!onAvatarPress} activeOpacity={0.8}>
             <Avatar name={avatarName} size={36} style={{ backgroundColor: T.white, borderWidth: 1, borderColor: T.glassBorder, ...T.shadow }} />
@@ -192,7 +195,7 @@ export function MonthGrid({ weeks, selected, dots = {}, onPress }) {
 /** Small rounded label: role ("Staff" grey, "Admin" yellow) or status. */
 export function Chip({ label, tone = 'grey', icon, style }) {
   const tones = {
-    grey: [T.surface, T.textMuted], yellow: [T.yellowSoft, T.onYellow], green: [T.greenSoft, T.green],
+    grey: [T.surface, T.textMuted], yellow: [T.yellowSoft, T.text], green: [T.greenSoft, T.green],
     amber: [T.amberSoft, '#9A6B00'], red: [T.redSoft, T.red], blue: [T.blueSoft, '#2B7DA6'],
   };
   const [bg, fg] = tones[tone] || tones.grey;
@@ -295,6 +298,44 @@ export function DateBox({ label, value, onPress, style }) {
   );
 }
 
+/**
+ * A dropdown: shows the chosen option in a box; tapping it opens a list to choose from (e.g. what needs correcting,
+ * leave type). options: [{ value, label, hint? }].
+ */
+export function Select({ label, options, value, onChange, placeholder, disabled, style }) {
+  const [open, setOpen] = React.useState(false);
+  const insets = useSafeAreaInsets();
+  const chosen = options.find((o) => o.value === value);
+  return (
+    <View style={[{ marginBottom: 16 }, style]}>
+      {label ? <Text style={s.fieldLabel}>{label}</Text> : null}
+      <TouchableOpacity activeOpacity={0.8} disabled={disabled} onPress={() => setOpen(true)} style={s.select} accessibilityRole="button" accessibilityLabel={label}>
+        <Text style={[s.selectText, !chosen && { color: T.textFaint }]} numberOfLines={1}>{chosen ? chosen.label : placeholder}</Text>
+        <Feather name="chevron-down" size={20} color={T.textMuted} />
+      </TouchableOpacity>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={s.selectScrim} onPress={() => setOpen(false)}>
+          <Pressable style={[s.selectSheet, { paddingBottom: 12 + insets.bottom }]}>
+            {label ? <Text style={s.selectTitle}>{label}</Text> : null}
+            {options.map((o) => {
+              const on = o.value === value;
+              return (
+                <TouchableOpacity key={o.value} activeOpacity={0.8} onPress={() => { setOpen(false); onChange(o.value); }} style={[s.selectRow, on && s.selectRowOn]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[s.selectText, on && { fontWeight: '700' }]}>{o.label}</Text>
+                    {o.hint ? <Text style={s.selectHint}>{o.hint}</Text> : null}
+                  </View>
+                  {on ? <Feather name="check" size={20} color={T.navy} /> : null}
+                </TouchableOpacity>
+              );
+            })}
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
 /** Options shown as boxes in a row (leave type: Casual | Sick | Paid | Unpaid); the chosen one is yellow. */
 export function ChoiceRow({ options, value, onChange }) {
   return (
@@ -357,6 +398,7 @@ export const Card = ({ children, style, tone }) => (
 const s = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 38 },
   brand: { color: T.onNavy, fontSize: 24, fontWeight: '700', letterSpacing: 0.2 },
+  brandLogo: { height: 34, width: 150, alignSelf: 'flex-start' },
   backBtn: { width: 44, height: 44, marginLeft: -10, alignItems: 'center', justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
   title: { color: T.onNavy, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
@@ -413,6 +455,14 @@ const s = StyleSheet.create({
   dateBoxLabel: { fontSize: 13, color: T.textMuted },
   dateBoxValue: { fontSize: 15, color: T.navyDeep, fontWeight: '600', marginLeft: 12, flexShrink: 1 },
   choiceRow: { flexDirection: 'row', gap: 10 },
+  select: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 16, borderRadius: T.radius, borderWidth: 1, borderColor: T.line, backgroundColor: T.surface },
+  selectText: { flex: 1, fontSize: 16, color: T.text },
+  selectScrim: { flex: 1, backgroundColor: T.scrim, justifyContent: 'flex-end' },
+  selectSheet: { backgroundColor: T.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 18, paddingHorizontal: 16 },
+  selectTitle: { fontSize: 17, fontWeight: '800', color: T.text, marginBottom: 8, paddingHorizontal: 4 },
+  selectRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 15, paddingHorizontal: 12, borderRadius: T.radius },
+  selectRowOn: { backgroundColor: T.yellowSoft },
+  selectHint: { fontSize: 13, color: T.textMuted, marginTop: 2 },
   choice: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: T.radius, borderWidth: 1, borderColor: T.line, backgroundColor: T.surface },
   choiceOn: { backgroundColor: T.yellow, borderColor: T.yellow },
   choiceText: { fontSize: 15, color: T.textMuted, fontWeight: '500' },

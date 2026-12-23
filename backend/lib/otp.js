@@ -48,11 +48,39 @@ export async function createCode(phone) {
   return code;
 }
 
-/** Throws unless `code` is the current, unexpired code for `phone`; a correct code is used up. */
+/**
+ * A one-time sign-in code an owner or manager gives someone in person (no WhatsApp or email needed). Kept apart
+ * from the sent code (key `given:<phone>`), so asking for a WhatsApp code doesn't cancel it. Valid 10 minutes.
+ */
+export const GIVEN_TTL_MS = 10 * 60 * 1000;
+const givenKey = (phone) => `given:${phone}`;
+export async function createGivenCode(phone) {
+  const code = String(randomInt(1000, 10000));
+  must(await db().from('otp_codes').upsert({
+    phone: givenKey(phone), code_hash: hash(givenKey(phone), code), expires_at: new Date(Date.now() + GIVEN_TTL_MS).toISOString(),
+    attempts: 0, sends: 1, window_started_at: new Date().toISOString(),
+  }));
+  return code;
+}
+/** Is an in-person code waiting for this phone? */
+export async function hasGivenCode(phone) {
+  const row = must(await db().from('otp_codes').select('expires_at').eq('phone', givenKey(phone)).maybeSingle());
+  return !!row && new Date(row.expires_at).getTime() > Date.now();
+}
+
+/** Throws unless `code` is the current, unexpired code for `phone` (sent, or given in person); a correct code is used up. */
 export async function checkCode(phone, code) {
   if (isReviewPhone(phone)) {
     if (sameString(code, process.env.REVIEW_CODE)) return;
     throw new HttpError(401, 'Invalid or expired code');
+  }
+  const given = must(await db().from('otp_codes').select('*').eq('phone', givenKey(phone)).maybeSingle());
+  if (given && new Date(given.expires_at).getTime() > Date.now() && given.attempts < MAX_ATTEMPTS) {
+    if (sameString(hash(givenKey(phone), code), given.code_hash)) {
+      must(await db().from('otp_codes').update({ expires_at: new Date(0).toISOString() }).eq('phone', givenKey(phone)));
+      return;
+    }
+    must(await db().from('otp_codes').update({ attempts: given.attempts + 1 }).eq('phone', givenKey(phone)));
   }
   const row = must(await db().from('otp_codes').select('*').eq('phone', phone).maybeSingle());
   if (!row || new Date(row.expires_at).getTime() < Date.now()) throw new HttpError(401, 'Invalid or expired code');

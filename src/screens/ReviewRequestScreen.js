@@ -36,9 +36,11 @@ export default function ReviewRequestScreen({ navigation, route }) {
   const decide = async (approve) => {
     setBusy(approve ? 'approve' : 'reject');
     try {
-      await api.decide(r.id, { approve, note: approve ? undefined : (note.trim() || undefined) });
+      const res = await api.decide(r.id, { approve, note: approve ? undefined : (note.trim() || undefined) });
       refreshCount();
-      back();
+      // "Other" with no times can't be applied automatically: the approver fixes the day by hand.
+      if (res?.fixDay) Alert.alert(t('requests.fixDayTitle'), t('requests.fixDayBody'), [{ text: t('common.ok'), onPress: back }]);
+      else back();
     } catch (e) {
       Alert.alert(t('common.couldNotSave'), e.message);
       setBusy(null);
@@ -62,6 +64,7 @@ export default function ReviewRequestScreen({ navigation, route }) {
     [t('requests.day'), fmtDayYear(t, r.date)],
     ...(r.checkIn ? [[t('requests.checkIn'), r.checkIn]] : []),
     ...(r.checkOut ? [[t('requests.checkOut'), r.checkOut]] : []),
+    ...(r.kind === 'other' && !r.checkIn && !r.checkOut ? [[t('requests.times'), t('requests.noTimes')]] : []),
   ];
   const note0 = isLeave ? r.note : r.decisionNote;
 
@@ -93,7 +96,7 @@ export default function ReviewRequestScreen({ navigation, route }) {
       {rows.map(([label, value]) => <InfoRow key={label} label={label} value={value} />)}
       {!!r.reason && (
         <View style={st.reason}>
-          <Text style={st.reasonLabel}>{t('requests.reason')}</Text>
+          <Text style={st.reasonLabel}>{!isLeave && r.kind === 'other' ? t('corrections.describe') : t('requests.reason')}</Text>
           <Text style={st.reasonText}>“{r.reason}”</Text>
         </View>
       )}

@@ -83,11 +83,12 @@ export default function StaffListScreen({ navigation, route }) {
       ) : shown.map((s) => (
         <View key={s.id} style={{ opacity: s.active ? 1 : 0.6 }}>
           <ListRow
-            left={<Avatar name={s.name || ''} size={40} />}
+            left={<Avatar name={s.name || ''} size={40} uri={s.photoUrl} />}
             title={s.name}
             subtitle={[s.designation, s.department, branch ? null : branchName(s.branchId)].filter(Boolean).join(' · ') || s.phone}
             right={!s.active
               ? <Chip label={t('staff.off')} tone="red" />
+              : s.noAttendance ? <Chip label={t('staff.noAttendanceChip')} tone="grey" />
               : <Chip label={t(`common.${s.role === 'admin' || s.role === 'manager' ? s.role : 'staff'}`)} tone={s.role === 'staff' ? 'grey' : 'yellow'} />}
             onPress={() => navigation.navigate('AddStaff', { staff: s, branches })}
           />

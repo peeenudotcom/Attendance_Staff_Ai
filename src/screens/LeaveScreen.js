@@ -6,7 +6,7 @@ import { leaveAPI } from '../services/api';
 import { useLang, fmtDay, fmtMonth, monthLong, monthShort } from '../i18n';
 import '../i18n/strings/leave';
 import {
-  Screen, AppHeader, ViewToggle, WeekStrip, MonthGrid, Chip, Button, StatRow, ListRow, Field, DateBox, ChoiceRow,
+  Screen, AppHeader, ViewToggle, WeekStrip, MonthGrid, Chip, Button, StatRow, ListRow, Field, DateBox, Select,
   SectionTitle, Subtle, Divider, Empty, Loading, Card, Icon, T,
   istToday, addDays, weekOf, monthWeeks, shiftMonth, datesBetween,
 } from '../ui';
@@ -212,8 +212,10 @@ export function MyLeave({ navigation, form }) {
       <Text style={st.h1}>{t('leave.requestLeave')}</Text>
       <Subtle style={st.h1Sub}>{t('leave.requestSub')}</Subtle>
 
-      <Text style={st.label}>{t('leave.leaveType')}</Text>
-      <ChoiceRow options={LEAVE_TYPES.map((k) => ({ value: k, label: t(`leave.${k}`) }))} value={type} onChange={setType} />
+      {/* A dropdown; with a paid-leave limit, each type says whether it uses the balance. */}
+      <Select label={t('leave.leaveType')} style={{ marginTop: 22, marginBottom: 0 }} value={type} onChange={setType}
+        options={LEAVE_TYPES.map((k) => ({ value: k, label: leaveTypeLong(t, k),
+          hint: balance?.limited ? t(k === 'unpaid' ? 'leave.hintUnpaid' : 'leave.hintUsesBalance') : undefined }))} />
 
       <View style={st.dateRow}>
         <DateBox label={t('leave.from')} value={fmtDay(t, from)} onPress={form.focusFrom}

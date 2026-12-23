@@ -21,6 +21,11 @@ export default route({
     const lng = coord(longitude, 180);
     const date = istDay(at);
 
+    if (staff.no_attendance) {
+      const err = new HttpError(403, "You don't mark attendance in Haazri. Ask your owner if this is wrong.");
+      err.extra = { code: 'no_attendance' };
+      throw err;
+    }
     const existing = must(await db().from('attendance').select('id, check_in_at').eq('staff_id', staff.id).eq('date', date).maybeSingle());
     if (existing?.check_in_at) throw new HttpError(409, 'You have already checked in today');
     const open = await currentRecord(staff.id, at);

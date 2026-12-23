@@ -2,6 +2,8 @@ import React, { createContext, useState, useContext, useEffect } from 'react';
 import { Platform } from 'react-native';
 import { setAuthToken, setUnauthorizedHandler } from '../services/api';
 import { unregisterPush } from '../services/notifications';
+import { authAPI } from '../services/api';
+import { clearBrand, syncBrand } from '../services/brand';
 
 const AuthContext = createContext({});
 
@@ -47,6 +49,7 @@ export const AuthProvider = ({ children }) => {
       if (userData && token) {
         setUser(JSON.parse(userData));
         setAuthToken(token);
+        refreshProfile(); // in the background: rights, branding and details may have changed since last time
       }
     } catch (e) {
       console.error('Failed to load user:', e);
@@ -55,7 +58,18 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Fetches the signed-in person again (role, manager rights, no-attendance, company branding) and keeps it.
+  const refreshProfile = async () => {
+    try {
+      const fresh = await authAPI.getProfile();
+      setUser(fresh);
+      await storage.setItem('user', JSON.stringify(fresh));
+      syncBrand(fresh.company?.brand ?? null);
+    } catch { /* offline or signed out: keep what we have */ }
+  };
+
   const login = async (userData, token) => {
+    syncBrand(userData?.company?.brand ?? null);
     try {
       await storage.setItem('user', JSON.stringify(userData));
       await storage.setItem('token', token);
@@ -78,6 +92,7 @@ export const AuthProvider = ({ children }) => {
     }
     setAuthToken(null);
     setUser(null);
+    clearBrand();
   };
 
   useEffect(() => {
@@ -86,7 +101,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, login, logout, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

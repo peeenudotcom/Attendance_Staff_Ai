@@ -75,7 +75,9 @@ const toMin = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); re
  *   skipping today once checked in;
  * - check out: today only, when checked in and not out, 15 minutes after the shift ends (20:00 without a shift).
  */
-export async function scheduleReminders({ company, today, leaveDates = [], t }) { // leaveDates: leave and holiday dates
+export async function scheduleReminders({ company, today, leaveDates = [], t, noAttendance = false }) { // leaveDates: leave and holiday dates
+  // People who don't mark attendance (e.g. the owner) get no check-in / check-out reminders.
+  if (noAttendance) { await cancelReminders(); return; }
   // t (from useLang) translates the texts; without it they stay in English.
   const EN = {
     reminderInTitle: 'Not checked in yet', reminderInBody: 'Tap to check in with Haazri.',
@@ -130,12 +132,18 @@ export async function scheduleReminders({ company, today, leaveDates = [], t }) 
   }
 }
 
+// Pushes for these always go to someone who has the tab (Requests and Staff: admins and managers). 'Leave' is left
+// to navigate(): it is a stack screen for admins and a tab for staff.
+const TAB_SCREENS = ['Requests', 'Staff', 'Profile'];
+
 /** Opens the screen a tapped notification points at. Returns an unsubscribe function. */
 export function onNotificationTap(navigate) {
   if (Platform.OS === 'web') return () => {};
   const go = (response) => {
     const d = response?.notification?.request?.content?.data || {};
     if (d.screen === 'MarkAttendance') navigate('MarkAttendance', { type: d.type || 'check-in' });
+    // Tabs live inside the "Main" stack screen.
+    else if (TAB_SCREENS.includes(d.screen)) navigate('Main', { screen: d.screen });
     else if (d.screen) navigate(d.screen);
   };
   Notifications.getLastNotificationResponseAsync().then((r) => r && go(r)).catch(() => {});

@@ -9,18 +9,19 @@ import { useLang, fmtDay, fmtDayYear, monthShort } from '../i18n';
 import '../i18n/strings/corrections';
 import '../i18n/strings/leave';
 import {
-  Screen, AppHeader, WeekStrip, Chip, Button, ListRow, Field, DateBox, SectionTitle, Subtle, Divider, Empty, Loading,
+  Screen, AppHeader, WeekStrip, Chip, Button, ListRow, Field, DateBox, SectionTitle, Subtle, Divider, Empty, Loading, Select,
   Icon, T, istToday, addDays, weekOf,
 } from '../ui';
 import { PeriodNav, STATUS_TONE } from './LeaveScreen';
 
 // "I forgot to check out", "I couldn't check in" or "the time is wrong": staff ask, an admin approves and the
 // attendance is fixed. Opened from the Leave tab, from a day in the register (params { date, kind }), or after a
-// failed check-in. Admins decide these in the Requests tab.
+// failed check-in. Admins decide these in the Requests tab. "Other" is anything else: they describe it, times optional.
 const KINDS = [
   { key: 'missed_check_out', in: false, out: true },
   { key: 'missed_check_in', in: true, out: 'optional' },
   { key: 'wrong_time', in: 'optional', out: 'optional' },
+  { key: 'other', in: 'optional', out: 'optional' },
 ];
 const MAX_DAYS_BACK = 45;
 
@@ -128,18 +129,8 @@ export default function CorrectionsScreen({ navigation, route }) {
       <Text style={st.h1}>{t('corrections.askTitle')}</Text>
       <Subtle style={st.h1Sub}>{t('corrections.askSub')}</Subtle>
 
-      <Text style={st.label}>{t('corrections.whatHappened')}</Text>
-      <View style={{ gap: 10 }}>
-        {KINDS.map((x) => {
-          const on = x.key === kind;
-          return (
-            <TouchableOpacity key={x.key} onPress={() => setKind(x.key)} activeOpacity={0.8} style={[st.kind, on && st.kindOn]}>
-              <Icon name={on ? 'check-circle' : 'circle'} size={19} color={on ? T.onYellow : T.textFaint} />
-              <Text style={[st.kindText, on && { color: T.onYellow, fontWeight: '700' }]}>{t(`corrections.kind_${x.key}`)}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      <Select label={t('corrections.whatNeeds')} style={{ marginTop: 22, marginBottom: 0 }} value={kind} onChange={setKind}
+        options={KINDS.map((x) => ({ value: x.key, label: t(`corrections.kind_${x.key}`), hint: t(`corrections.hint_${x.key}`) }))} />
 
       <DateBox label={t('corrections.day')} value={date === today ? `${t('common.today')}, ${fmtDay(t, date)}` : fmtDayYear(t, date)}
         onPress={() => setAnchor(date)} style={{ marginTop: 18, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }} />
@@ -151,8 +142,9 @@ export default function CorrectionsScreen({ navigation, route }) {
       </View>
       <Subtle style={{ marginTop: -6, marginBottom: 16 }}>{t('corrections.timeHint')}</Subtle>
 
-      <Field label={t('corrections.reason')} placeholder={t('corrections.reasonPlaceholder')} value={reason}
-        onChangeText={setReason} maxLength={300} multiline />
+      <Field label={t(kind === 'other' ? 'corrections.describe' : 'corrections.reason')}
+        placeholder={t(kind === 'other' ? 'corrections.describePlaceholder' : 'corrections.reasonPlaceholder')} value={reason}
+        onChangeText={setReason} maxLength={kind === 'other' ? 500 : 300} multiline />
       <Button title={`${t('corrections.send')}  →`} onPress={submit} busy={busy} />
       <Subtle style={{ marginTop: 10 }}>{t('corrections.willBeSent')}</Subtle>
 
@@ -186,9 +178,6 @@ const st = StyleSheet.create({
   h1: { fontSize: 24, fontWeight: '800', color: T.navyDeep, letterSpacing: -0.3 },
   h1Sub: { fontSize: 15, marginTop: 4 },
   label: { fontSize: 15, fontWeight: '600', color: T.textMuted, marginTop: 22, marginBottom: 10 },
-  kind: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 15, paddingHorizontal: 16, borderRadius: T.radius, borderWidth: 1, borderColor: T.line, backgroundColor: T.surface },
-  kindOn: { backgroundColor: T.yellow, borderColor: T.yellow },
-  kindText: { fontSize: 15, color: T.text, fontWeight: '500', flexShrink: 1 },
   row2: { flexDirection: 'row', gap: 12, marginTop: 18 },
   linkIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: T.surface, alignItems: 'center', justifyContent: 'center' },
 

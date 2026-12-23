@@ -49,3 +49,18 @@ async function sendTemplate({ phone, template, components }) {
 }
 
 export const maskPhone = (phone) => `+91 ******${String(phone).slice(-4)}`;
+
+/**
+ * Announcements need their own approved template (Utility), set in WHATSAPP_ANNOUNCE_TEMPLATE, with two body
+ * variables: {{1}} the company's name, {{2}} the message. Meta refuses new lines in variables, so they become spaces.
+ */
+export const announceEnabled = () => whatsappEnabled() && Boolean(process.env.WHATSAPP_ANNOUNCE_TEMPLATE);
+
+export function sendAnnouncementWhatsApp({ phone, company, message }) {
+  const clean = (v, max) => String(v).replace(/\s+/g, ' ').trim().slice(0, max);
+  return sendTemplate({
+    phone,
+    template: process.env.WHATSAPP_ANNOUNCE_TEMPLATE,
+    components: [{ type: 'body', parameters: [{ type: 'text', text: clean(company, 60) }, { type: 'text', text: clean(message, 900) }] }],
+  });
+}

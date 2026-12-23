@@ -7,6 +7,7 @@ export const RIGHTS = {
   attendance: 'add and fix attendance',
   staff: "add and edit their team's staff",
   pay: "see their team's pay",
+  announce: 'send announcements to their team',
 };
 export const DEFAULT_RIGHTS = ['approve', 'attendance'];
 

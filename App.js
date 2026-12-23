@@ -5,14 +5,27 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
 import { ThemeProvider } from './src/context/ThemeContext';
-import AppNavigator from './src/navigation/AppNavigator';
+import { loadSavedBrand } from './src/services/brand';
+import { applyBrand } from './src/ui/tokens';
 import { LanguageProvider } from './src/i18n';
 
 // Phones set to very large text would push screens off the edge; let text grow a little, not without limit.
 Text.defaultProps = { ...(Text.defaultProps || {}), maxFontSizeMultiplier: 1.2 };
 TextInput.defaultProps = { ...(TextInput.defaultProps || {}), maxFontSizeMultiplier: 1.2 };
 
+// The company's colours must be set before any screen file loads (their styles are made then), so the navigator is
+// loaded only after the saved brand has been applied.
+let AppNavigator = null;
 function AppContent() {
+  const [ready, setReady] = React.useState(false);
+  React.useEffect(() => {
+    loadSavedBrand().then((brand) => {
+      applyBrand(brand);
+      AppNavigator = require('./src/navigation/AppNavigator').default;
+      setReady(true);
+    });
+  }, []);
+  if (!ready) return null;
   return (
     <>
       <StatusBar style="light" />

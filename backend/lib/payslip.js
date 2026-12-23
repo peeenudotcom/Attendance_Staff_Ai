@@ -2,6 +2,7 @@ import { db, must } from './db.js';
 import { HttpError } from './http.js';
 import { signLink } from './auth.js';
 import { closeRecord, monthName, salarySheet } from './month-close.js';
+import { brandView } from './branding.js';
 
 const SITE = 'https://haazri.tarahutaibuilds.com';
 const LINK_TTL_MS = 90 * 24 * 60 * 60 * 1000;
@@ -19,6 +20,7 @@ export async function payslip(org, month, staffId) {
   const s = must(await db().from('staff').select('phone, department, designation').eq('id', staffId).maybeSingle());
   return {
     company: org.name,
+    logoUrl: brandView(org)?.logoUrl ?? null, // the company's logo, when branding is on
     month: sheet.month,
     monthLabel: monthName(sheet.month),
     closed,

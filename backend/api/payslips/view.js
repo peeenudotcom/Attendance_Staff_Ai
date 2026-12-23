@@ -65,7 +65,7 @@ export default async function handler(req, res) {
 <div class="slip">
   ${s.closed ? '' : `<p class="note">${s.inProgress ? 'This month is not over yet: figures are up to today and will change.' : 'This month is not closed yet: figures may still change.'}</p>`}
   <div class="top">
-    <div><h1>${esc(s.company)}</h1><div class="muted">Salary slip · ${esc(s.monthLabel)}</div></div>
+    <div>${s.logoUrl ? `<img src="${esc(s.logoUrl)}" alt="" style="max-height:48px;max-width:160px;display:block;margin-bottom:6px">` : ''}<h1>${esc(s.company)}</h1><div class="muted">Salary slip · ${esc(s.monthLabel)}</div></div>
     <div style="text-align:right"><b>${esc(s.name)}</b><div class="muted">${esc([s.designation, s.department].filter(Boolean).join(' · '))}</div>
     ${s.phone ? `<div class="muted">+91 ******${esc(String(s.phone).slice(-4))}</div>` : ''}</div>
   </div>

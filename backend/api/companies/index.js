@@ -17,6 +17,7 @@ export default route({
         logoUrl: o.logo_url,
         lateAfterMinutes: o.late_after_minutes,
         active: o.active,
+        brandingEnabled: !!o.branding_enabled,
         staffCount: o.staff?.[0]?.count ?? 0,
         createdAt: o.created_at,
       })),
