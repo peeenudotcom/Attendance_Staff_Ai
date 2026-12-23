@@ -45,6 +45,21 @@ export function sendOtpEmail({ to, name, code }) {
   });
 }
 
+/** The code that proves an email address belongs to the person creating a business in the app. */
+export function sendSignupCodeEmail({ to, name, company, code }) {
+  const hi = firstName(name);
+  return send({
+    to,
+    subject: `${code} is your ${PRODUCT} code to create ${company}`,
+    text: `Hi ${hi},\n\nYour code to create ${company} on ${PRODUCT} is ${code}. It expires in 5 minutes.\n\nIf you did not try to create a business, you can ignore this email.`,
+    html: wrap(`
+  <p>Hi ${escapeHtml(hi)},</p>
+  <p>Your code to create <b>${escapeHtml(company)}</b> on ${PRODUCT} is:</p>
+  <p style="font-size:28px;letter-spacing:6px;font-weight:700">${escapeHtml(code)}</p>
+  <p>It expires in 5 minutes. If you did not try to create a business, you can ignore this email.</p>`),
+  });
+}
+
 /** Tells a newly added person they have an account and how to get the app. */
 export function sendWelcomeEmail({ to, name, phone, company, addedBy, owner }) {
   const hi = firstName(name);
@@ -80,13 +95,13 @@ export function sendWelcomeEmail({ to, name, phone, company, addedBy, owner }) {
 }
 
 /** Tells TARAhut support a business has signed up by itself. */
-export function sendSignupNoticeEmail({ to, company, name, phone, email }) {
+export function sendSignupNoticeEmail({ to, company, name, phone, email, fromApp }) {
   return send({
     to,
     subject: `New sign-up: ${company}`,
-    text: `${company} signed up for ${PRODUCT}.\n\nAdmin: ${name}\nPhone: ${phone}\nEmail: ${email}`,
+    text: `${company} signed up for ${PRODUCT}${fromApp ? ' in the app (phone and email verified)' : ''}.\n\nAdmin: ${name}\nPhone: ${phone}\nEmail: ${email}`,
     html: wrap(`
-  <p><strong>${escapeHtml(company)}</strong> signed up for ${PRODUCT}.</p>
+  <p><strong>${escapeHtml(company)}</strong> signed up for ${PRODUCT}${fromApp ? ' in the app (phone and email verified)' : ''}.</p>
   <p>Admin: ${escapeHtml(name)}<br>Phone: ${escapeHtml(phone)}<br>Email: ${escapeHtml(email)}</p>`),
   });
 }

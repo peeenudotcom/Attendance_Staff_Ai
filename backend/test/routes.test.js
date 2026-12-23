@@ -19,6 +19,7 @@ class Q {
   lte(k, v) { this.filters.push((r) => r[k] <= v); return this; }
   lt(k, v) { this.filters.push((r) => r[k] < v); return this; }
   in(k, vs) { this.filters.push((r) => vs.includes(r[k])); return this; }
+  like(k, pat) { const re = new RegExp(`^${pat.split('%').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`); this.filters.push((r) => re.test(String(r[k] ?? ''))); return this; }
   is(k, v) { this.filters.push((r) => (r[k] ?? null) === v); return this; }
   order(k, o = {}) { this.sort = [k, o.ascending !== false]; return this; }
   insert(row) { this.op = 'insert'; this.row = row; return this; }
@@ -882,8 +883,8 @@ test('attendance correction requests', async () => {
 
 test('self sign-up', async () => {
   const { issueToken } = await import(`${B}/lib/auth.js`);
-  const su = (b) => call('signup', { method: 'POST', body: b });
-  assert.equal((await call('signup')).status, 405);
+  const su = (b) => call('signup/index', { method: 'POST', body: b });
+  assert.equal((await call('signup/index')).status, 405);
   assert.equal((await su({ company: 'Kiran Traders', name: 'Kiran', phone: '98' })).status, 400);
   assert.equal((await su({ company: 'Kiran Traders', name: 'Kiran', phone: '9833333333', email: 'kiran@gmial.com' })).status, 400);
   // an existing phone points to sign-in instead
@@ -1405,4 +1406,50 @@ test('QR kiosk: PIN, changing code, check-in by scan', async () => {
   // turning it off
   assert.equal((await call('branches/[id]/kiosk', { method: 'DELETE', token: owner, query: { id: 'qkB' } })).json.branch.kiosk.on, false);
   assert.equal((await unlock('739164')).status, 404);
+});
+
+test('in-app sign-up: codes to WhatsApp and email, then signed in', async () => {
+  process.env.WHATSAPP_TOKEN = 'wa-token'; process.env.WHATSAPP_PHONE_ID = '1234'; process.env.WHATSAPP_TEMPLATE = 'haazri_code';
+  try {
+    const form = { company: 'Mehta Sweets', name: 'Rajan Mehta', phone: '98140 12345', email: 'Rajan@Example.com' };
+    const codes = (b) => call('signup/codes', { method: 'POST', body: b });
+    const create = (b) => call('signup/index', { method: 'POST', body: b });
+    assert.equal((await codes({ ...form, email: '' })).status, 400);
+    let r = await codes({ ...form, phone: '9915424411' }); // already has an account
+    assert.equal(r.status, 409); assert.match(r.json.message, /sign in/);
+    assert.equal((await codes({ ...form, phone: '9000000002' })).status, 409); // review number
+
+    const mails = sentEmails.length; const was = sentWhatsApps.length; const orgs = tables.organizations.length;
+    r = await codes(form);
+    assert.equal(r.status, 200); assert.equal(r.json.phone, '+91 ******2345'); assert.equal(r.json.email, 'ra***@example.com');
+    assert.equal(tables.organizations.length, orgs); // nothing created yet
+    const emailCode = sentEmails[mails].text.match(/is (\d{4})\./)[1];
+    assert.equal(sentEmails[mails].to, 'rajan@example.com'); assert.match(sentEmails[mails].subject, /create Mehta Sweets/);
+    const phoneCode = sentWhatsApps[was].template.components[0].parameters[0].text;
+
+    // wrong or missing codes: nothing is created
+    const wrong = (c) => String((Number(c) + 1) % 10000).padStart(4, '0');
+    assert.equal((await create({ ...form, emailCode: wrong(emailCode), phoneCode })).status, 401);
+    assert.equal(tables.organizations.length, orgs);
+    r = await codes(form); // new codes
+    const e2 = sentEmails.at(-1).text.match(/is (\d{4})\./)[1]; const p2 = sentWhatsApps.at(-1).template.components[0].parameters[0].text;
+    assert.equal((await create({ ...form, emailCode: e2 })).status, 401); // phone code missing
+    assert.equal(tables.organizations.length, orgs);
+    r = await codes(form);
+    const e3 = sentEmails.at(-1).text.match(/is (\d{4})\./)[1]; const p3 = sentWhatsApps.at(-1).template.components[0].parameters[0].text;
+    r = await create({ ...form, emailCode: e3, phoneCode: p3 });
+    assert.equal(r.status, 200); assert.ok(r.json.token);
+    assert.equal(r.json.user.role, 'admin'); assert.equal(r.json.user.phone, '9814012345');
+    assert.equal(tables.organizations.length, orgs + 1);
+    assert.match(sentEmails.at(-1).text, /in the app \(phone and email verified\)/);
+    // the token works, and the codes can't be used again
+    assert.equal((await call('auth/profile', { token: r.json.token })).status, 200);
+    assert.equal((await create({ ...form, phone: '9814099999', emailCode: e3, phoneCode: p2 })).status, 401);
+    // WhatsApp failing to send stops it (the phone must be proven)
+    whatsAppDown = true;
+    assert.equal((await codes({ ...form, phone: '9814011111', email: 'other@example.com' })).status, 502);
+  } finally {
+    whatsAppDown = false;
+    delete process.env.WHATSAPP_TOKEN; delete process.env.WHATSAPP_PHONE_ID; delete process.env.WHATSAPP_TEMPLATE;
+  }
 });

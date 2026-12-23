@@ -50,6 +50,12 @@ export const authAPI = {
   deleteAccount: () => request('/account/delete', { method: 'POST' }),
 };
 
+// Creating a business from the app: codes to the email and WhatsApp first, then the company is made and they are signed in.
+export const signupAPI = {
+  sendCodes: (data) => request('/signup/codes', { method: 'POST', body: JSON.stringify(data) }),
+  create: (data) => request('/signup', { method: 'POST', body: JSON.stringify(data) }),
+};
+
 export const attendanceAPI = {
   checkIn: (data) => request('/attendance/check-in', { method: 'POST', body: JSON.stringify(data) }),
   checkOut: (data) => request('/attendance/check-out', { method: 'POST', body: JSON.stringify(data) }),

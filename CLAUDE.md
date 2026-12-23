@@ -36,6 +36,10 @@ Hosting and accounts (IDs are not secrets):
   require an email; making it optional is planned for 1.0.1). Live since 21 Oct 2026.
 - Self sign-up: any business creates its company and first admin at https://haazri.tarahutaibuilds.com/start
   (`backend/api/signup.js`, `lib/companies.js`); support gets a "New sign-up" email. Cited in the Apple 3.2 reply.
+  In the app (1.0.2+): sign-in screen → Create your business (`src/screens/CreateBusinessScreen.js`): `/api/signup/codes`
+  sends a code by email (otp_codes key `email:<address>`) and one on WhatsApp; `/api/signup` with both codes creates
+  the company and signs the owner straight in. Nothing is created until both are right. "Need help signing in?" is
+  `SignInHelpScreen.js` (support email).
 - Store review accounts: phones in Vercel env `REVIEW_PHONE` (9000000001 staff, 9000000002 admin, both in "Demo
   Company", no location lock) accept the fixed code in Vercel env `REVIEW_CODE` (hidden; owner knows it). Never change
   or delete these while a store review is open.
