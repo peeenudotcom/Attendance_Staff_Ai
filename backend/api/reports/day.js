@@ -21,7 +21,7 @@ export default route({
     const mine = isManager(admin) ? everyone.filter(({ s }) => inTeam(admin, s)) : everyone;
     const day = only ? mine.filter(({ s }) => (only === 'none' ? !s.branch_id : s.branch_id === only)) : mine;
     const today = istDay(new Date());
-    const urls = await selfieUrls(day.flatMap(({ s, row: r }) => (r ? [r.check_in_selfie, r.check_out_selfie, r.check_in_face || r.check_out_face ? s.face_ref : null] : [])));
+    const urls = await selfieUrls(day.flatMap(({ s, row: r }) => [s.photo_ref, ...(r ? [r.check_in_selfie, r.check_out_selfie, r.check_in_face || r.check_out_face ? s.face_ref : null] : [])]));
 
     const people = day.map(({ s, row: r, status }) => {
       return {
@@ -30,6 +30,7 @@ export default route({
         designation: s.designation,
         department: s.department,
         branchId: s.branch_id ?? null,
+        photoUrl: urls[s.photo_ref] ?? null, // their profile photo (You → My details), if any
         checkInQr: !!r?.check_in_qr, // checked in by scanning the branch kiosk
         // the office this person checks in at (their branch's own, else the company's), for "far from office"
         officeRadiusM: officeFor({ org: admin.org, branch: branchById.get(s.branch_id) })?.radiusM ?? null,

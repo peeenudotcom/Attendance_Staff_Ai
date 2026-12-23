@@ -8,6 +8,7 @@ export const CORRECTION_KINDS = {
   missed_check_in: 'Forgot to check in',
   missed_check_out: 'Forgot to check out',
   wrong_time: 'Wrong time recorded',
+  other: 'Other', // anything else: they describe it; times optional
 };
 const MAX_DAYS_BACK = 45;
 
@@ -28,8 +29,8 @@ export function correctionFields(b) {
   if (b.kind === 'missed_check_in' && !checkIn) throw new HttpError(400, 'Enter the time you came in');
   if (b.kind === 'missed_check_out' && !checkOut) throw new HttpError(400, 'Enter the time you left');
   if (b.kind === 'wrong_time' && !checkIn && !checkOut) throw new HttpError(400, 'Enter the right check-in or check-out time');
-  const reason = String(b.reason ?? '').trim().slice(0, 300);
-  if (reason.length < 3) throw new HttpError(400, 'Say what happened');
+  const reason = String(b.reason ?? '').trim().slice(0, b.kind === 'other' ? 500 : 300);
+  if (reason.length < 3) throw new HttpError(400, b.kind === 'other' ? 'Describe what needs correcting' : 'Say what happened');
   return { date, kind: b.kind, check_in: checkIn, check_out: checkOut, reason };
 }
 
@@ -48,6 +49,7 @@ export const correctionView = (r, staffName) => ({
  * reason as the note.
  */
 export async function applyCorrection(admin, r) {
+  if (r.kind === 'other' && !r.check_in && !r.check_out) return false; // nothing to apply: the approver fixes the day by hand
   const person = await memberWithShift(r.staff_id, admin.org);
   const existing = must(await db().from('attendance').select('*').eq('staff_id', r.staff_id).eq('date', r.date).maybeSingle());
   const checkIn = r.check_in ?? (existing?.check_in_at ? fmtTime(existing.check_in_at) : null);

@@ -99,8 +99,8 @@ export async function closeChecks(org, monthParam) {
   const { month, days } = monthDays(monthParam);
   const first = days[0]; const last = days[days.length - 1];
   const ended = last < istDay(new Date());
-  const staff = must(await db().from('staff').select('id, name, salary_type, salary, active, left_on, created_at').eq('org_id', org.id))
-    .filter((s) => inMonth(s, first, last));
+  const staff = must(await db().from('staff').select('id, name, salary_type, salary, active, left_on, created_at, no_attendance').eq('org_id', org.id))
+    .filter((s) => inMonth(s, first, last) && !s.no_attendance);
   const nameOf = new Map(staff.map((s) => [s.id, s.name]));
   const open = must(await db().from('attendance').select('staff_id, date, check_in_at, check_out_at')
     .eq('org_id', org.id).gte('date', first).lte('date', last));

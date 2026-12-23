@@ -9,14 +9,15 @@ export function eraseBy(requestedAt) {
 }
 
 /**
- * Erases a person's personal data and keeps only what the employer needs for payroll: the attendance days,
- * times and hours, no longer linked to a name. Removes selfies (files and links), check-in locations and
- * addresses, leave reasons, call logs, notification tokens and sign-in codes; the staff row keeps its id
- * (so the company's monthly totals still add up) but loses name, phone, email and job details.
+ * Erases a person's personal data and keeps the employer's business records (wage and attendance records employers
+ * must keep): their name and job title, attendance days, times and hours, leave dates and pay. Removes selfies and the
+ * profile photo (files and links), check-in locations and addresses, leave reasons, call logs, notification tokens,
+ * sign-in codes, phone, email, date of birth, home address, emergency contact, bank account and UPI.
  */
 export async function eraseStaff(staff) {
+  must(await db().from('phone_changes').delete().eq('staff_id', staff.id));
   const records = must(await db().from('attendance').select('id, check_in_selfie, check_out_selfie').eq('staff_id', staff.id));
-  const files = [...records.flatMap((r) => [r.check_in_selfie, r.check_out_selfie]), staff.face_ref].filter(Boolean);
+  const files = [...records.flatMap((r) => [r.check_in_selfie, r.check_out_selfie]), staff.face_ref, staff.photo_ref].filter(Boolean);
   for (let i = 0; i < files.length; i += 100) {
     const { error } = await db().storage.from(BUCKET).remove(files.slice(i, i + 100));
     if (error) throw new Error(`Could not remove selfies: ${error.message}`);
@@ -29,22 +30,16 @@ export async function eraseStaff(staff) {
   must(await db().from('leave_requests').update({ reason: null }).eq('staff_id', staff.id));
   must(await db().from('pay_adjustments').update({ note: null }).eq('staff_id', staff.id));
   must(await db().from('correction_requests').update({ reason: '(erased)', decision_note: null }).eq('staff_id', staff.id));
-  // Closed months keep a saved salary sheet; take the name out of those too.
-  if (staff.org_id) {
-    const closes = must(await db().from('month_closes').select('month, snapshot').eq('org_id', staff.org_id));
-    for (const c of closes) {
-      if (!c.snapshot?.staff?.some((p) => p.id === staff.id)) continue;
-      const snapshot = { ...c.snapshot, staff: c.snapshot.staff.map((p) => (p.id === staff.id ? { ...p, name: 'Deleted user', designation: null } : p)) };
-      must(await db().from('month_closes').update({ snapshot }).eq('org_id', staff.org_id).eq('month', c.month));
-    }
-  }
+  // Closed months keep their saved salary sheet as it is: the name stays on the company's records.
   must(await db().from('call_logs').delete().eq('staff_id', staff.id));
   must(await db().from('push_tokens').delete().eq('staff_id', staff.id));
   if (staff.phone) must(await db().from('otp_codes').delete().eq('phone', staff.phone));
   must(await db().from('staff').update({
-    name: 'Deleted user',
+    // name, designation and department stay: the company's records still show who worked
     phone: `deleted-${staff.id}`, // phone is required and unique; this can never match a sign-in
-    email: null, department: null, designation: null, face_ref: null, face_ref_at: null,
+    email: null, face_ref: null, face_ref_at: null, photo_ref: null, photo_at: null,
+    birth_date: null, home_address: null, emergency_name: null, emergency_phone: null,
+    bank_holder: null, bank_account: null, bank_ifsc: null, bank_name: null, upi_id: null,
     active: false, erased_at: new Date().toISOString(),
   }).eq('id', staff.id));
 }

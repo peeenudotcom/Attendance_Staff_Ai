@@ -159,18 +159,19 @@ export function sendAccountDeletedEmail({ to, staffName, phone, company, eraseBy
     text: [
       `${staffName} (${phone}, ${company}) deleted their ${PRODUCT} account from the app.`,
       '',
-      'The account is switched off and can no longer sign in.',
-      `Their name, phone, email, selfies and check-in locations will be erased automatically on ${eraseBy}.`,
-      'Their attendance days and hours stay in your monthly sheet and salary, without their name.',
+      'The account is switched off and can no longer sign in. Settle their final salary as usual.',
+      `Their personal details (phone, email, photos, selfies, check-in locations, address, bank and UPI) will be erased automatically on ${eraseBy}.`,
+      'Your records keep their name, attendance days and hours, leave dates and pay.',
       '',
-      'Download the monthly sheet before then if you need it with their name for your records.',
+      'If they deleted it by mistake, switch them back on before then: dashboard, Staff, Show switched-off staff, Switch on.',
     ].join('\n'),
     html: wrap(`
   <p><strong>${escapeHtml(staffName)}</strong> (${escapeHtml(phone)}, ${escapeHtml(company)}) deleted their ${PRODUCT} account from the app.</p>
-  <p>The account is switched off and can no longer sign in. Their name, phone, email, selfies and check-in locations
-  will be erased automatically on <strong>${escapeHtml(eraseBy)}</strong>. Their attendance days and hours stay in your
-  monthly sheet and salary, without their name.</p>
-  <p>Download the <a href="${SITE}/dashboard">monthly sheet</a> before then if you need it with their name for your records.</p>`),
+  <p>The account is switched off and can no longer sign in. Settle their final salary as usual. Their personal details
+  (phone, email, photos, selfies, check-in locations, address, bank and UPI) will be erased automatically on
+  <strong>${escapeHtml(eraseBy)}</strong>. Your records keep their name, attendance days and hours, leave dates and pay.</p>
+  <p>If they deleted it by mistake, switch them back on before then in the <a href="${SITE}/dashboard#staff">dashboard</a>:
+  Staff → Show switched-off staff → Switch on.</p>`),
   });
 }
 
@@ -183,16 +184,16 @@ export function sendAccountDeletionConfirmEmail({ to, name, eraseBy }) {
       `Hi ${firstName(name)},`,
       '',
       `Your ${PRODUCT} account has been deleted and you have been signed out.`,
-      `Your name, phone number, email, selfies and check-in locations will be erased by ${eraseBy}.`,
-      'Your employer keeps the dates and hours you worked, without your name, for payroll.',
+      `Your personal details (phone number, email, photos, selfies, check-in locations, address, bank and UPI) will be erased by ${eraseBy}.`,
+      'Your employer keeps its work records: your name, the days and hours you worked, leave dates and pay.',
       '',
       'If you did not do this, reply to this email straight away.',
     ].join('\n'),
     html: wrap(`
   <p>Hi ${escapeHtml(firstName(name))},</p>
-  <p>Your ${PRODUCT} account has been deleted and you have been signed out. Your name, phone number, email, selfies
-  and check-in locations will be erased by <strong>${escapeHtml(eraseBy)}</strong>. Your employer keeps the dates and
-  hours you worked, without your name, for payroll.</p>
+  <p>Your ${PRODUCT} account has been deleted and you have been signed out. Your personal details (phone number, email,
+  photos, selfies, check-in locations, address, bank and UPI) will be erased by <strong>${escapeHtml(eraseBy)}</strong>.
+  Your employer keeps its work records: your name, the days and hours you worked, leave dates and pay.</p>
   <p>If you did not do this, reply to this email straight away.</p>`),
   });
 }
@@ -237,5 +238,75 @@ export function sendCorrectionDecisionEmail({ to, name, approved, date, what, no
   <p>${escapeHtml(by)} has <strong>${word}</strong> your attendance correction for <strong>${escapeHtml(date)}</strong> (${escapeHtml(what)}).</p>
   ${approved ? '<p>Your attendance has been updated.</p>' : ''}
   ${note ? `<p>Note: ${escapeHtml(note)}</p>` : ''}`),
+  });
+}
+
+/** The code that proves a new email address belongs to the person changing it (You → My details). */
+export function sendEmailChangeCodeEmail({ to, name, code }) {
+  const hi = firstName(name);
+  return send({
+    to,
+    subject: `${code} is your ${PRODUCT} code to change your email`,
+    text: `Hi ${hi},\n\nYour code to use this email for ${PRODUCT} is ${code}. It expires in 5 minutes.\n\nIf you did not ask for this, you can ignore this email.`,
+    html: wrap(`
+  <p>Hi ${escapeHtml(hi)},</p>
+  <p>Your code to use this email for ${PRODUCT} is:</p>
+  <p style="font-size:28px;letter-spacing:6px;font-weight:700">${escapeHtml(code)}</p>
+  <p>It expires in 5 minutes. If you did not ask for this, you can ignore this email.</p>`),
+  });
+}
+
+/** Tells an admin that someone changed their bank account or UPI, so it is checked before paying. */
+export function sendBankChangedEmail({ to, adminName, staffName, by }) {
+  return send({
+    to,
+    subject: `${staffName} changed their bank details in ${PRODUCT}`,
+    text: [
+      `Hi ${firstName(adminName)},`,
+      '',
+      `${staffName}'s bank account or UPI was changed${by && by !== staffName ? ` by ${by}` : ''}.`,
+      'Please check it with them before the next salary payment. You can see it in the dashboard: Staff → Edit.',
+      '',
+      'If they did not make this change, switch their account off and call them.',
+    ].join('\n'),
+    html: wrap(`
+  <p>Hi ${escapeHtml(firstName(adminName))},</p>
+  <p><strong>${escapeHtml(staffName)}</strong>'s bank account or UPI was changed${by && by !== staffName ? ` by ${escapeHtml(by)}` : ''}.
+  Please check it with them before the next salary payment. You can see it in the <a href="${SITE}/dashboard#staff">dashboard</a>: Staff → Edit.</p>
+  <p>If they did not make this change, switch their account off and call them.</p>`),
+  });
+}
+
+/** Tells an admin or manager someone asked to change their sign-in phone number. */
+export function sendPhoneChangeRequestEmail({ to, adminName, staffName, oldPhone, newPhone }) {
+  return send({
+    to,
+    subject: `${staffName} asked to change their phone number`,
+    text: [
+      `Hi ${firstName(adminName)},`,
+      '',
+      `${staffName} asked to change their ${PRODUCT} phone number from ${oldPhone} to ${newPhone}.`,
+      'The new number was checked with a WhatsApp code. Approve or reject it in the dashboard under Requests, or in the app.',
+    ].join('\n'),
+    html: wrap(`
+  <p>Hi ${escapeHtml(firstName(adminName))},</p>
+  <p><strong>${escapeHtml(staffName)}</strong> asked to change their ${PRODUCT} phone number from
+  ${escapeHtml(oldPhone)} to <strong>${escapeHtml(newPhone)}</strong>.</p>
+  <p>Approve or reject it in the <a href="${SITE}/dashboard#leave">dashboard under Requests</a>, or in the app.</p>`),
+  });
+}
+
+/** An announcement from the company (e.g. office closed tomorrow). */
+export function sendAnnouncementEmail({ to, name, company, from, message, holiday, logoUrl }) {
+  return send({
+    to,
+    subject: `${company}: ${message.split('\n')[0].slice(0, 70)}`,
+    text: [`Hi ${firstName(name)},`, '', message, ...(holiday ? ['', `${holiday} is marked as a holiday.`] : []), '', `${from}, ${company} (sent with ${PRODUCT})`].join('\n'),
+    html: wrap(`
+  ${logoUrl ? `<p><img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(company)}" style="max-height:48px;max-width:180px"></p>` : ''}
+  <p>Hi ${escapeHtml(firstName(name))},</p>
+  <p style="white-space:pre-line;font-size:16px">${escapeHtml(message)}</p>
+  ${holiday ? `<p><b>${escapeHtml(holiday)}</b> is marked as a holiday.</p>` : ''}
+  <p style="color:#64748b">${escapeHtml(from)}, ${escapeHtml(company)} (sent with ${PRODUCT})</p>`),
   });
 }

@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { db } from './db.js';
 import { rightsOf } from './rights.js';
+import { brandView } from './branding.js';
 
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -64,9 +65,10 @@ export function publicUser(s) {
     role: s.role,
     department: s.department,
     designation: s.designation,
-    ...(s.org ? { company: { id: s.org.id, name: s.org.name, logoUrl: s.org.logo_url } } : {}),
+    ...(s.org ? { company: { id: s.org.id, name: s.org.name, logoUrl: s.org.logo_url, brand: brandView(s.org) } } : {}),
     ...(s.branch ? { branch: { id: s.branch.id, name: s.branch.name } } : {}),
     ...(s.is_platform_admin ? { platformAdmin: true } : {}),
+    ...(s.no_attendance ? { noAttendance: true } : {}),
     ...(s.role === 'manager' ? { rights: rightsOf(s), teamWholeBranch: s.team_whole_branch !== false } : {}),
   };
 }

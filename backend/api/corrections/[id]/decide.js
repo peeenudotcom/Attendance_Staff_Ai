@@ -18,7 +18,8 @@ export default route({
     await assertInTeam(admin, r.staff_id, { notSelf: true, right: 'approve' });
     if (r.status !== 'pending') throw new HttpError(409, `This request was already ${r.status}`);
     await assertMonthsOpen(admin.org_id, [r.date]);
-    if (b.approve) await applyCorrection(admin, r);
+    // "Other" without times can't be applied automatically: fixDay tells the approver to fix the day by hand.
+    const applied = b.approve ? (await applyCorrection(admin, r)) !== false : false;
 
     const note = b.note == null ? null : String(b.note).trim().slice(0, 300) || null;
     const row = must(await db().from('correction_requests')
@@ -38,6 +39,6 @@ export default route({
         data: { screen: 'Corrections' },
       });
     }
-    return { ok: true, request: correctionView(row, person?.name) };
+    return { ok: true, request: correctionView(row, person?.name), ...(b.approve && !applied ? { fixDay: true } : {}) };
   },
 }, { team: true }); // admins, or branch managers for their own branch

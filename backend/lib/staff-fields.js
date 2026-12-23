@@ -2,6 +2,7 @@ import { cleanPhone, HttpError } from './http.js';
 import { emailProblem } from './email-check.js';
 import { cleanRights } from './team.js';
 import { rightsOf } from './rights.js';
+import { BANK_COLS, detailsFields, detailsView } from './details.js';
 
 export const SALARY_TYPES = ['monthly', 'daily', 'hourly', 'weekly'];
 export const text = (v, max = 120) => (v == null || String(v).trim() === '' ? null : String(v).trim().slice(0, max));
@@ -25,9 +26,10 @@ export function staffFields(b, { partial = false } = {}) {
     if (!phone) throw new HttpError(400, 'Enter a valid 10-digit phone number');
     out.phone = phone;
   }
+  // Email is optional: without one, sign-in codes go on WhatsApp (or the owner gives one in person).
   if (!partial || has('email')) {
     const email = text(b.email, 200)?.toLowerCase() ?? null;
-    const problem = emailProblem(email);
+    const problem = email ? emailProblem(email) : null;
     if (problem) throw new HttpError(400, problem);
     out.email = email;
   }
@@ -42,11 +44,13 @@ export function staffFields(b, { partial = false } = {}) {
   if (has('role')) out.role = ['admin', 'manager'].includes(b.role) ? b.role : 'staff';
   if (has('shiftId')) out.shift_id = b.shiftId ? String(b.shiftId) : null;
   if (has('branchId')) out.branch_id = b.branchId ? String(b.branchId) : null;
+  if (has('noAttendance')) out.no_attendance = b.noAttendance === true || b.noAttendance === 'true' || b.noAttendance === 'on';
   if (has('locationFree')) out.location_free = b.locationFree === true || b.locationFree === 'true' || b.locationFree === 'on';
   // Managers: who this person reports to, and for a manager their team and rights (checked by the route)
   if (has('reportsTo')) out.reports_to = b.reportsTo ? String(b.reportsTo) : null;
   if (has('teamWholeBranch')) out.team_whole_branch = b.teamWholeBranch !== false && b.teamWholeBranch !== 'false';
   if (has('managerRights')) out.manager_rights = cleanRights(b.managerRights);
+  Object.assign(out, detailsFields(b)); // date of birth, address, emergency contact, bank, UPI
   return out;
 }
 
@@ -55,19 +59,19 @@ export function staffFields(b, { partial = false } = {}) {
  * pay only with the 'pay' right. Anything else in the patch is refused, so nothing is quietly ignored.
  */
 export function managerEditable(patch, me) {
-  const blocked = ['role', 'branch_id', 'reports_to', 'team_whole_branch', 'manager_rights'];
-  if (!rightsOf(me).includes('pay')) blocked.push('salary', 'salary_type');
+  const blocked = ['role', 'branch_id', 'reports_to', 'team_whole_branch', 'manager_rights', 'no_attendance'];
+  if (!rightsOf(me).includes('pay')) blocked.push('salary', 'salary_type', ...BANK_COLS);
   const out = { ...patch };
   for (const k of blocked) {
     if (k === 'role' && out.role === 'staff') { delete out.role; continue; }
-    if (out[k] !== undefined) throw new HttpError(403, k.startsWith('salary') ? "Your owner hasn't given you the right to set pay" : 'Only an admin can change this');
+    if (out[k] !== undefined) throw new HttpError(403, k.startsWith('salary') || BANK_COLS.includes(k) ? "Your owner hasn't given you the right to set pay or bank details" : 'Only an admin can change this');
   }
   return out;
 }
 
 /** Staff as a manager without the pay right sees them: no pay. */
 export function managerView(s) {
-  const { salaryType, salary, ...rest } = adminView(s);
+  const { salaryType, salary, bankHolder, bankAccount, bankIfsc, bankName, upi, bankChangedAt, ...rest } = adminView(s);
   return rest;
 }
 
@@ -101,6 +105,9 @@ export function adminView(s) {
     salary: s.salary,
     active: s.active,
     locationFree: !!s.location_free,
+    noAttendance: !!s.no_attendance,
+    ...detailsView(s),
+    photoSavedAt: s.photo_ref ? s.photo_at ?? null : null,
     faceSavedAt: s.face_ref ? s.face_ref_at ?? null : null,
     shiftId: s.shift_id ?? null,
     branchId: s.branch_id ?? null,

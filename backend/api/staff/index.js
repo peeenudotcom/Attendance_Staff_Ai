@@ -1,6 +1,6 @@
 import { db, must } from '../../lib/db.js';
 import { route, body, HttpError } from '../../lib/http.js';
-import { fmtTime, istDay } from '../../lib/attendance.js';
+import { fmtTime, istDay, selfieUrls } from '../../lib/attendance.js';
 import { sendWelcomeEmail } from '../../lib/email.js';
 import { staffFields, adminView, managerView, assertManagerHasBranch, assertReportsTo, managerEditable } from '../../lib/staff-fields.js';
 import { assertRight, hasRight, inTeam, isManager, leadsBranch, setTeam } from '../../lib/team.js';
@@ -18,11 +18,13 @@ export default route({
     const today = must(await db().from('attendance').select('staff_id, status, check_in_at, check_out_at')
       .eq('org_id', admin.org_id).eq('date', istDay(new Date())));
     const byStaff = new Map(today.map((t) => [t.staff_id, t]));
+    const photos = await selfieUrls(staff.map((s) => s.photo_ref));
     return {
       staff: staff.map((s) => {
         const t = byStaff.get(s.id);
         return {
           ...view(s),
+          photoUrl: photos[s.photo_ref] ?? null,
           today: t
             ? { status: t.status, checkIn: fmtTime(t.check_in_at), checkOut: fmtTime(t.check_out_at) }
             : { status: 'absent', checkIn: '—', checkOut: '—' },
@@ -56,8 +58,9 @@ export default route({
     if (!isManager(admin) && data.role === 'manager' && Array.isArray(body(req).team)) await setTeam(admin.org_id, data.id, body(req).team);
 
     // The account exists either way; a failed welcome email shouldn't undo it.
-    let invited = true;
-    try {
+    // The welcome email needs an email; without one the person signs in with a WhatsApp or in-person code.
+    let invited = data.email ? true : null;
+    if (data.email) try {
       await sendWelcomeEmail({ to: data.email, name: data.name, phone: data.phone, company: admin.org.name, addedBy: admin.name });
     } catch (err) {
       invited = false;

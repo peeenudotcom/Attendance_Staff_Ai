@@ -14,7 +14,8 @@ export async function dayPeople(org, date) {
   const leave = await approvedLeave(db(), org.id, date, date);
   const holiday = (await holidayMap(org.id, date, date)).get(date) ?? null;
   const shifts = new Map(must(await db().from('shifts').select('*').eq('org_id', org.id)).map((x) => [x.id, x]));
-  const people = staff.map((s) => {
+  // People who don't mark attendance (no_attendance, e.g. the owner) are left out of the day.
+  const people = staff.filter((s) => !s.no_attendance).map((s) => {
     const row = byStaff.get(s.id) ?? null;
     const status = dayStatus({ row, date, joinedOn: joinedOn(s), weeklyOff: org.weekly_off, onLeave: !!leave.get(s.id)?.has(date), halfDayMinutes: org.half_day_minutes, holiday: !!holiday });
     return { s, row, status };

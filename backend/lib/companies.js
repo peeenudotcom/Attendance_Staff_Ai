@@ -13,7 +13,7 @@ export async function createCompany({ name, adminName, adminPhone, adminEmail })
 
   const org = must(await db().from('organizations').insert({ name }).select('*').single());
   const { data: admin, error } = await db().from('staff')
-    .insert({ org_id: org.id, name: adminName, phone: adminPhone, email: adminEmail, role: 'admin', designation: 'Owner' })
+    .insert({ org_id: org.id, name: adminName, phone: adminPhone, email: adminEmail, role: 'admin', designation: 'Owner', no_attendance: true }) // the owner doesn't mark attendance (they can untick it)
     .select('*').single();
   if (error) {
     await db().from('organizations').delete().eq('id', org.id); // keep company + admin all-or-nothing

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 const B = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
-const tables = { organizations: [], staff: [], otp_codes: [], attendance: [], call_logs: [], leave_requests: [], shifts: [], push_tokens: [], holidays: [], pay_adjustments: [], month_closes: [], month_close_log: [], correction_requests: [], branches: [] };
+const tables = { organizations: [], staff: [], otp_codes: [], attendance: [], call_logs: [], leave_requests: [], shifts: [], push_tokens: [], holidays: [], pay_adjustments: [], month_closes: [], month_close_log: [], correction_requests: [], branches: [], phone_changes: [], sign_in_codes_given: [], announcements: [], announcement_reads: [] };
 const uploads = [];
 const sentEmails = [];
 const sentPushes = [];
@@ -32,7 +32,10 @@ class Q {
     const rows = tables[this.t];
     const match = () => rows.filter((r) => this.filters.every((f) => f(r)));
     let out;
-    if (this.op === 'insert') {
+    if (this.op === 'insert' && Array.isArray(this.row)) {
+      out = this.row.map((row) => ({ id: randomUUID(), created_at: new Date().toISOString(), ...row }));
+      rows.push(...out);
+    } else if (this.op === 'insert') {
       const r = { id: randomUUID(), active: true, approval: 'pending', ...(this.t === 'leave_requests' ? { status: 'pending' } : {}), created_at: new Date().toISOString(), ...this.row };
       if (this.t === 'staff' && rows.some((x) => x.phone === r.phone)) return { data: null, error: { code: '23505', message: 'dup' } };
       if (this.t === 'attendance' && rows.some((x) => x.staff_id === r.staff_id && x.date === r.date)) return { data: null, error: { code: '23505', message: 'dup' } };
@@ -78,6 +81,7 @@ const fakeClient = {
     download: async (path) => (stored.has(path) ? { data: new Blob([stored.get(path)]), error: null } : { data: null, error: { message: 'not found' } }),
     createSignedUrl: async (path) => ({ data: { signedUrl: `https://signed.example/${path}` } }),
     createSignedUrls: async (paths) => ({ data: paths.map((path) => ({ path, signedUrl: `https://signed.example/${path}` })) }),
+    getPublicUrl: (path) => ({ data: { publicUrl: `https://public.example/storage/v1/object/public/logos/${path}` } }),
   }) },
 };
 mock.module(import.meta.resolve('@supabase/supabase-js'), { namedExports: { createClient: () => fakeClient } });
@@ -254,7 +258,11 @@ test('full flow', async () => {
   assert.equal(r.json.staff.find((s) => s.id === 'admin1').today.checkIn !== '—', true);
 
   // add staff: validation, success, duplicate
-  assert.equal((await call('staff/index', { method: 'POST', token, body: { name: 'A', phone: '9876543210' } })).status, 400);
+  assert.equal((await call('staff/index', { method: 'POST', token, body: { name: 'A', phone: '98765' } })).status, 400);
+  // email is optional: no welcome email, they sign in with a WhatsApp or in-person code
+  r = await call('staff/index', { method: 'POST', token, body: { name: 'No Email', phone: '9876543299' } });
+  assert.equal(r.status, 200); assert.equal(r.json.invited, null); assert.equal(r.json.staff.email, null);
+  tables.staff.find((x) => x.phone === '9876543299').active = false; // keep the counts below as they were
   r = await call('staff/index', { method: 'POST', token, body: { name: 'Typo', phone: '9800000001', email: 'typo@gmail.con' } });
   assert.equal(r.status, 400);
   assert.match(r.json.message, /did you mean typo@gmail\.com/);
@@ -662,9 +670,13 @@ test('account deletion', async () => {
   assert.ok(sentEmails.some((e) => e.to === 'gone@example.com'));
   assert.equal((await call('attendance/today', { token })).status, 401); // signed out everywhere
   assert.equal((await call('auth/login', { method: 'POST', body: { phone: '9888800001' } })).status, 404);
-  // an admin can't switch a deleted account back on
+  // within 30 days an admin can switch it back on (nothing else); then it is deleted again for the checks below
   const ownerToken = issueToken('admin1');
-  assert.equal((await call('staff/[id]/index', { method: 'PATCH', token: ownerToken, query: { id: 'del1' }, body: { active: true } })).status, 409);
+  assert.equal((await call('staff/[id]/index', { method: 'PATCH', token: ownerToken, query: { id: 'del1' }, body: { name: 'X' } })).status, 409);
+  r = await call('staff/[id]/index', { method: 'PATCH', token: ownerToken, query: { id: 'del1' }, body: { active: true } });
+  assert.equal(r.status, 200); assert.equal(r.json.restored, true);
+  assert.equal(tables.staff.find((x) => x.id === 'del1').deletion_requested_at, null);
+  assert.equal((await call('account/delete', { method: 'POST', token: issueToken('del1') })).status, 200);
 
   // the demo account used by app reviewers stays on
   r = await call('account/delete', { method: 'POST', token: issueToken('rev1') });
@@ -684,7 +696,7 @@ test('account deletion', async () => {
   assert.equal((await cron()).json.erased, 0);
   s.deletion_requested_at = new Date(Date.now() - 31 * 86_400_000).toISOString();
   assert.equal((await cron()).json.erased, 1);
-  assert.equal(s.name, 'Deleted user'); assert.equal(s.email, null); assert.notEqual(s.phone, '9888800001'); assert.ok(s.erased_at);
+  assert.notEqual(s.name, 'Deleted user'); assert.equal(s.email, null); // the company's records keep the name assert.notEqual(s.phone, '9888800001'); assert.ok(s.erased_at);
   const a = tables.attendance.find((x) => x.id === 'att-del');
   assert.equal(a.check_in_selfie, null); assert.equal(a.check_in_lat, null); assert.equal(a.check_in_address, null);
   assert.equal(a.worked_minutes, 480); // hours kept for payroll
@@ -1532,4 +1544,140 @@ test('in-app sign-up: codes to WhatsApp and email, then signed in', async () => 
     whatsAppDown = false;
     delete process.env.WHATSAPP_TOKEN; delete process.env.WHATSAPP_PHONE_ID; delete process.env.WHATSAPP_TEMPLATE;
   }
+});
+
+test('feedback batch: no attendance, in-person code, my details, phone change, Other, announcements, branding', async () => {
+  const { issueToken } = await import(`${B}/lib/auth.js`);
+  Object.assign(process.env, { WHATSAPP_TOKEN: 'wa-token', WHATSAPP_PHONE_ID: '1234', WHATSAPP_TEMPLATE: 'haazri_code' });
+  tables.organizations.push({ id: 'fb', name: 'Feedback Co', late_after_minutes: 1439, weekly_off: null, active: true });
+  tables.branches.push({ id: 'fbB', org_id: 'fb', name: 'Patiala' });
+  const p = (id, role, phone, extra = {}) => ({ id, org_id: 'fb', name: id, phone, email: `${id}@example.com`, role, active: true, created_at: '2026-01-01T00:00:00Z', salary: 20000, salary_type: 'monthly', ...extra });
+  tables.staff.push(p('fbOwner', 'admin', '9877700001', { no_attendance: true }), p('fbMgr', 'manager', '9877700002', { branch_id: 'fbB' }),
+    p('fbS1', 'staff', '9877700003', { branch_id: 'fbB' }), p('fbS2', 'staff', '9877700004', { email: null }));
+  const owner = issueToken('fbOwner'); const mgr = issueToken('fbMgr'); const s1 = issueToken('fbS1');
+  const ids = (res) => res.json.staff.map((x) => x.id).sort();
+  let r;
+
+  // 1. the owner doesn't mark attendance: not on Today, the sheet or salary; can't check in
+  assert.deepEqual(ids(await call('reports/day', { token: owner })), ['fbMgr', 'fbS1', 'fbS2']);
+  assert.deepEqual((await call('reports/month', { token: owner })).json.staff.map((x) => x.id).sort(), ['fbMgr', 'fbS1', 'fbS2']);
+  assert.equal((await call('reports/salary', { token: owner })).json.staff.some((x) => x.id === 'fbOwner'), false);
+  r = await call('attendance/check-in', { method: 'POST', token: owner, body: { selfie: 'aGk=', latitude: 30, longitude: 76 } });
+  assert.equal(r.status, 403); assert.equal(r.json.code, 'no_attendance');
+  assert.equal((await call('auth/profile', { token: owner })).json.noAttendance, true);
+  // a new business's owner gets it ticked automatically
+  const { createCompany } = await import(`${B}/lib/companies.js`);
+  const made = await createCompany({ name: 'Auto Co', adminName: 'Auto Owner', adminPhone: '9877700099', adminEmail: 'auto@example.com' });
+  assert.equal(tables.staff.find((x) => x.phone === '9877700099').no_attendance, true); assert.ok(made);
+
+  // 2. an in-person sign-in code works even after a WhatsApp code was asked for; managers only for their team
+  assert.equal((await call('staff/[id]/sign-in-code', { method: 'POST', token: mgr, query: { id: 'fbS2' } })).status, 404);
+  r = await call('staff/[id]/sign-in-code', { method: 'POST', token: owner, query: { id: 'fbS2' } });
+  assert.equal(r.status, 200); assert.match(r.json.code, /^\d{4}$/); assert.equal(r.json.validMinutes, 10);
+  const given = r.json.code;
+  assert.equal(tables.sign_in_codes_given.filter((x) => x.staff_id === 'fbS2').length, 1);
+  assert.equal((await call('auth/login', { method: 'POST', body: { phone: '9877700004' } })).status, 200); // a WhatsApp code too
+  r = await call('auth/verify-otp', { method: 'POST', body: { phone: '9877700004', otp: given } });
+  assert.equal(r.status, 200); assert.ok(r.json.token);
+  assert.equal((await call('auth/verify-otp', { method: 'POST', body: { phone: '9877700004', otp: given } })).status, 401); // one use
+  assert.equal((await call('staff/[id]/sign-in-code', { method: 'POST', token: mgr, query: { id: 'fbS1' } })).status, 200);
+
+  // 3. my details: name, birthday, address, emergency, bank (admins told), photo
+  assert.equal((await call('me/details', { method: 'PATCH', token: s1, body: { bankIfsc: 'nope' } })).status, 400);
+  assert.equal((await call('me/details', { method: 'PATCH', token: s1, body: { upi: 'bad upi' } })).status, 400);
+  const pushes = sentPushes.length;
+  tables.push_tokens.push({ staff_id: 'fbOwner', token: 'ExponentPushToken[fb-owner]' });
+  r = await call('me/details', { method: 'PATCH', token: s1, body: { name: 'Simran Kaur', birthDate: '1995-04-12', homeAddress: 'Patiala', emergencyName: 'Mother', emergencyPhone: '98777 00111', bankAccount: '1234 5678 9012', bankIfsc: 'hdfc0001234', upi: 'Simran@okhdfcbank' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.details.name, 'Simran Kaur'); assert.equal(r.json.details.bankIfsc, 'HDFC0001234'); assert.equal(r.json.details.upi, 'simran@okhdfcbank');
+  assert.ok(r.json.details.bankChangedAt);
+  assert.equal(sentPushes.slice(pushes).filter((x) => x.to === 'ExponentPushToken[fb-owner]' && /bank/i.test(x.body)).length, 1);
+  assert.ok(sentEmails.some((e) => e.to === 'fbOwner@example.com' && /bank details/.test(e.subject)));
+  // bank details: admins and pay managers only
+  assert.equal((await call('staff/[id]/index', { token: owner, query: { id: 'fbS1' } })).json.bankAccount, '123456789012');
+  assert.equal((await call('staff/[id]/index', { token: mgr, query: { id: 'fbS1' } })).json.bankAccount, undefined);
+  assert.equal((await call('staff/[id]/index', { token: mgr, query: { id: 'fbS1' } })).json.emergencyName, 'Mother');
+  tables.staff.find((x) => x.id === 'fbMgr').manager_rights = ['pay'];
+  assert.equal((await call('staff/[id]/index', { token: mgr, query: { id: 'fbS1' } })).json.bankAccount, '123456789012');
+  tables.staff.find((x) => x.id === 'fbMgr').manager_rights = null;
+  r = await call('me/photo', { method: 'POST', token: s1, body: { photo: 'aGVsbG8=' } });
+  assert.equal(r.status, 200); assert.match(r.json.photoUrl, /fbS1\//);
+  assert.ok((await call('staff/index', { token: owner })).json.staff.find((x) => x.id === 'fbS1').photoUrl);
+  assert.equal(tables.staff.find((x) => x.id === 'fbS1').face_ref, undefined); // not the face-match photo
+
+  // email change needs a code sent to the new address
+  r = await call('me/email', { method: 'POST', token: s1, body: { email: 'new@example.com' } });
+  assert.equal(r.json.codeSent, true);
+  const mail = sentEmails.filter((e) => e.to === 'new@example.com').pop();
+  const ecode = /(\d{4}) is your/.exec(mail.subject)[1];
+  assert.equal((await call('me/email', { method: 'POST', token: s1, body: { email: 'new@example.com', code: ecode === '1111' ? '2222' : '1111' } })).status, 401);
+  assert.equal((await call('me/email', { method: 'POST', token: s1, body: { email: 'new@example.com', code: ecode } })).json.email, 'new@example.com');
+
+  // phone change: WhatsApp code to the new number, then owner/manager approves
+  assert.equal((await call('me/phone', { method: 'POST', token: s1, body: { phone: '9877700002' } })).status, 409); // taken
+  r = await call('me/phone', { method: 'POST', token: s1, body: { phone: '9877700555' } });
+  assert.equal(r.json.codeSent, true);
+  const wa = sentWhatsApps.filter((m) => m.to === '919877700555').pop();
+  const pcode = wa.template.components[0].parameters[0].text;
+  r = await call('me/phone', { method: 'POST', token: s1, body: { phone: '9877700555', code: pcode } });
+  assert.equal(r.status, 200); assert.equal(r.json.phoneChange.newPhone, '9877700555');
+  assert.equal((await call('me/details', { token: s1 })).json.phoneChange.newPhone, '9877700555');
+  r = await call('phone-changes/index', { token: mgr });
+  assert.equal(r.json.pending.length, 1);
+  const pcId = r.json.pending[0].id;
+  tables.staff.find((x) => x.id === 'fbMgr').manager_rights = ['attendance'];
+  assert.equal((await call('phone-changes/[id]/decide', { method: 'POST', token: mgr, query: { id: pcId }, body: { approve: true } })).status, 403);
+  tables.staff.find((x) => x.id === 'fbMgr').manager_rights = null;
+  assert.equal((await call('phone-changes/[id]/decide', { method: 'POST', token: mgr, query: { id: pcId }, body: { approve: true } })).status, 200);
+  assert.equal(tables.staff.find((x) => x.id === 'fbS1').phone, '9877700555');
+
+  // 4. correction "Other": times optional; approving without times asks to fix the day by hand
+  const yesterday = new Date(Date.now() - 86_400_000 + 330 * 60_000).toISOString().slice(0, 10);
+  r = await call('corrections/index', { method: 'POST', token: s1, body: { date: yesterday, kind: 'other', reason: 'I was at the client site all day' } });
+  assert.equal(r.status, 200);
+  r = await call('corrections/[id]/decide', { method: 'POST', token: owner, query: { id: r.json.request.id }, body: { approve: true } });
+  assert.equal(r.status, 200); assert.equal(r.json.fixDay, true); assert.equal(r.json.request.label, 'Other');
+
+  // 5. announcements: everyone, with a holiday; staff see it and say Got it; managers need the right
+  const day = new Date(Date.now() + 2 * 86_400_000 + 330 * 60_000).toISOString().slice(0, 10);
+  assert.equal((await call('announcements/index', { method: 'POST', token: s1, body: { message: 'Hello all' } })).status, 403);
+  assert.equal((await call('announcements/index', { method: 'POST', token: mgr, body: { message: 'Team meeting' } })).status, 403);
+  r = await call('announcements/index', { method: 'POST', token: owner, body: { message: 'Office closed: strike in the city', audience: 'all', holidayDate: day, whatsapp: true } });
+  assert.equal(r.status, 200); assert.equal(r.json.sentTo, 3); assert.equal(r.json.whatsapp, false); // no WhatsApp template set up
+  assert.ok(tables.holidays.some((h) => h.org_id === 'fb' && h.date === day));
+  r = await call('announcements/index', { token: s1 });
+  assert.equal(r.json.mine.length, 1); assert.equal(r.json.mine[0].read, false); assert.equal(r.json.sent, undefined);
+  const annId = r.json.mine[0].id;
+  assert.equal((await call('announcements/[id]/read', { method: 'POST', token: s1, query: { id: annId } })).status, 200);
+  assert.equal((await call('announcements/index', { token: s1 })).json.mine[0].read, true);
+  r = await call('announcements/index', { token: owner });
+  assert.equal(r.json.sent[0].seen, 1); assert.equal(r.json.sent[0].total, 3); assert.equal(r.json.sent[0].notSeen.length, 2);
+  tables.staff.find((x) => x.id === 'fbMgr').manager_rights = ['announce'];
+  r = await call('announcements/index', { method: 'POST', token: mgr, body: { message: 'Team meeting at 5', audience: 'all', holidayDate: day } });
+  assert.equal(r.status, 400); // managers can't add holidays
+  r = await call('announcements/index', { method: 'POST', token: mgr, body: { message: 'Team meeting at 5', audience: 'all' } });
+  assert.equal(r.status, 200); assert.equal(r.json.sentTo, 1); // only their team (fbS1)
+  process.env.WHATSAPP_ANNOUNCE_TEMPLATE = 'haazri_announcement';
+  const before = sentWhatsApps.length;
+  r = await call('announcements/index', { method: 'POST', token: owner, body: { message: 'Line one\nLine two', audience: 'branch', audienceId: 'fbB', whatsapp: true } });
+  assert.equal(r.json.whatsapp, true);
+  const sentWa = sentWhatsApps.slice(before);
+  assert.equal(sentWa.length, 2); assert.equal(sentWa[0].template.components[0].parameters[1].text, 'Line one Line two');
+  delete process.env.WHATSAPP_ANNOUNCE_TEMPLATE;
+
+  // 6. branding: off until the platform admin switches it on
+  assert.equal((await call('company', { method: 'PATCH', token: owner, body: { brandColor: '#1E5EFF' } })).status, 403);
+  assert.equal((await call('branding', { method: 'POST', token: owner, body: { logo: 'data:image/png;base64,aGVsbG8=' } })).status, 403);
+  const platform = issueToken('admin1');
+  assert.equal((await call('companies/[id]', { method: 'PATCH', token: platform, query: { id: 'fb' }, body: { brandingEnabled: true } })).status, 200);
+  assert.equal((await call('company', { method: 'PATCH', token: owner, body: { brandColor: 'blue' } })).status, 400);
+  assert.equal((await call('company', { method: 'PATCH', token: owner, body: { brandColor: '#1e5eff' } })).status, 200);
+  r = await call('branding', { method: 'POST', token: owner, body: { logo: 'data:image/png;base64,aGVsbG8=' } });
+  assert.equal(r.status, 200); assert.match(r.json.logoUrl, /\/logos\/fb\//);
+  r = await call('company', { token: s1 });
+  assert.deepEqual(r.json.brand, { color: '#1E5EFF', onColor: '#FFFFFF', logoUrl: r.json.brand.logoUrl, name: 'Feedback Co' });
+  assert.equal((await call('auth/profile', { token: s1 })).json.company.brand.color, '#1E5EFF');
+  const { textOn } = await import(`${B}/lib/branding.js`);
+  assert.equal(textOn('#FFE066'), '#1F1B16'); // dark text on light yellow
+  delete process.env.WHATSAPP_TOKEN; delete process.env.WHATSAPP_PHONE_ID; delete process.env.WHATSAPP_TEMPLATE;
 });

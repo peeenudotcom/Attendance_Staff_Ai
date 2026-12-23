@@ -4,6 +4,8 @@ import { coord } from '../lib/attendance.js';
 import { officeFor, officeOf } from '../lib/geo.js';
 import { shiftView } from '../lib/shifts.js';
 import { kioskView } from '../lib/kiosk.js';
+import { brandColor, brandView } from '../lib/branding.js';
+import { announceEnabled } from '../lib/whatsapp.js';
 
 const view = (o) => ({
   id: o.id, name: o.name, logoUrl: o.logo_url, lateAfterMinutes: o.late_after_minutes, weeklyOff: o.weekly_off, office: officeOf(o),
@@ -14,6 +16,10 @@ const view = (o) => ({
   paidLeavePerYear: o.paid_leave_per_year ?? null,
   dailySummary: !!o.daily_summary,
   faceMatch: !!o.face_match,
+  brandingAllowed: !!o.branding_enabled, // the platform admin switched branding on for this company
+  brandColor: o.brand_color ?? null,
+  brand: brandView(o), // what staff see: { color, onColor, logoUrl, name }, or null for Haazri's own look
+  whatsappAnnounce: announceEnabled(), // announcements can also go on WhatsApp
 });
 
 export default route({
@@ -39,6 +45,10 @@ export default route({
     if (staff.role !== 'admin') throw new HttpError(403, 'Only admins can do this');
     const b = body(req);
     const patch = {};
+    if (b.brandColor !== undefined) {
+      if (!staff.org.branding_enabled) throw new HttpError(403, 'Branding is not switched on for your company. Ask TARAhut support.');
+      patch.brand_color = brandColor(b.brandColor, (m) => { throw new HttpError(400, m); });
+    }
     if (b.name !== undefined) {
       const name = String(b.name || '').trim().slice(0, 120);
       if (!name) throw new HttpError(400, 'Company name is required');

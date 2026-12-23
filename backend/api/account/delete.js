@@ -4,6 +4,7 @@ import { isReviewPhone } from '../../lib/otp.js';
 import { istDay } from '../../lib/attendance.js';
 import { eraseBy } from '../../lib/account-deletion.js';
 import { sendAccountDeletedEmail, sendAccountDeletionConfirmEmail } from '../../lib/email.js';
+import { notify } from '../../lib/push.js';
 
 const SUPPORT_EMAIL = 'support@tarahutaibuilds.com';
 
@@ -24,6 +25,7 @@ export default route({
     // The account is already deleted; a failed email must not undo or fail that.
     const emails = [sendAccountDeletedEmail({ to, staffName: staff.name, phone: staff.phone, company: staff.org.name, eraseBy: by })];
     if (staff.email) emails.push(sendAccountDeletionConfirmEmail({ to: staff.email, name: staff.name, eraseBy: by }));
+    await notify(admins.map((a) => a.id), { title: 'Account deleted', body: `${staff.name} deleted their Haazri account. Their records stay; you can switch them back on within 30 days.`, data: { screen: 'Staff' } });
     const results = await Promise.allSettled(emails);
     results.filter((r) => r.status === 'rejected').forEach((r) => console.error('[account/delete] email failed:', r.reason?.message));
 

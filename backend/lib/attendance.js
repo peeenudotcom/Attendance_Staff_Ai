@@ -5,7 +5,7 @@ import { HttpError } from './http.js';
 // Attendance is keyed by the IST calendar day, so a 9pm check-in stays on "today"
 // even though the server runs in UTC.
 const IST_OFFSET_MIN = 330;
-const BUCKET = 'selfies';
+export const BUCKET = 'selfies';
 const MAX_SELFIE_BYTES = 3 * 1024 * 1024;
 
 const toIst = (d) => new Date(d.getTime() + IST_OFFSET_MIN * 60_000);

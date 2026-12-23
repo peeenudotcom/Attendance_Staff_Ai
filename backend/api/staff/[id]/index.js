@@ -4,7 +4,8 @@ import { staffFields, adminView, managerView, assertManagerHasBranch, assertRepo
 import { assertRight, hasRight, inTeam, isManager, setTeam } from '../../../lib/team.js';
 import { assertShiftInOrg } from '../../../lib/shifts.js';
 import { assertBranchInOrg } from '../../../lib/branches.js';
-import { istDay } from '../../../lib/attendance.js';
+import { istDay, selfieUrl } from '../../../lib/attendance.js';
+import { bankChanged, tellAdminsBank } from '../../../lib/details.js';
 
 async function findInCompany(id, orgId) {
   const s = must(await db().from('staff').select('*').eq('id', id).eq('org_id', orgId).maybeSingle());
@@ -17,7 +18,8 @@ export default route({
   async GET(req, { staff: admin }) {
     const s = await findInCompany(req.query.id, admin.org_id);
     if (!inTeam(admin, s)) throw new HttpError(404, 'Staff member not found');
-    return isManager(admin) && !hasRight(admin, 'pay') ? managerView(s) : adminView(s);
+    const v = isManager(admin) && !hasRight(admin, 'pay') ? managerView(s) : adminView(s);
+    return { ...v, photoUrl: s.photo_ref ? await selfieUrl(s.photo_ref) : null };
   },
 
   // PATCH /api/staff/:id { name?, phone?, email?, department?, designation?, salaryType?, salary?, role?, active?,
@@ -27,8 +29,15 @@ export default route({
   // managers), without changing role, branch or who they report to; pay only with the 'pay' right.
   async PATCH(req, { staff: admin }) {
     const target = await findInCompany(req.query.id, admin.org_id);
-    if (target.deletion_requested_at) throw new HttpError(409, 'This person deleted their account, so it can no longer be changed');
     const b = body(req);
+    if (target.erased_at) throw new HttpError(409, "This person's account was deleted and erased, so it can no longer be changed");
+    // Within the 30 days before erasing, an admin can switch a deleted account back on (e.g. deleted by mistake).
+    if (target.deletion_requested_at) {
+      if (admin.role !== 'admin' || b.active !== true || Object.keys(b).length !== 1) throw new HttpError(409, 'This person deleted their account. An admin can only switch it back on (within 30 days).');
+      const { data, error } = await db().from('staff').update({ active: true, deletion_requested_at: null, left_on: null }).eq('id', target.id).select('*').single();
+      if (error) throw new Error(error.message);
+      return { ok: true, restored: true, staff: adminView(data) };
+    }
     let patch = staffFields(b, { partial: true });
     if (isManager(admin)) {
       assertRight(admin, 'staff');
@@ -52,6 +61,8 @@ export default route({
     if (team !== undefined && (patch.role ?? target.role) !== 'manager') throw new HttpError(400, 'Only a manager has a team');
     if (team !== undefined && !Object.keys(patch).length) { await setTeam(admin.org_id, target.id, team); return { ok: true, staff: adminView(target) }; }
     if (!Object.keys(patch).length) throw new HttpError(400, 'Nothing to update');
+    const bank = bankChanged(target, patch);
+    if (bank) patch.bank_changed_at = new Date().toISOString();
     assertManagerHasBranch({ ...target, ...patch });
 
     const losingAdmin = target.role === 'admin' && ((patch.role && patch.role !== 'admin') || patch.active === false);
@@ -65,6 +76,7 @@ export default route({
     if (error?.code === '23505') throw new HttpError(409, 'This phone number is already registered');
     if (error) throw new Error(error.message);
     if (team !== undefined) await setTeam(admin.org_id, target.id, team);
+    if (bank) await tellAdminsBank(data, admin);
     if (b.faceReset === true && target.face_ref) await db().storage.from('selfies').remove([target.face_ref]);
     return { ok: true, staff: (isManager(admin) && !hasRight(admin, 'pay') ? managerView : adminView)(data) };
   },
