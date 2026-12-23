@@ -792,7 +792,7 @@ const st = StyleSheet.create({
   statusText: { fontSize: 14, fontWeight: '500' },
   flagText: { fontSize: 13, fontWeight: '600', color: T.red, marginTop: 4 },
 
-  sheetWrap: { flex: 1, backgroundColor: 'rgba(14,26,51,0.45)' },
+  sheetWrap: { flex: 1, backgroundColor: 'rgba(31,27,22,0.45)' },
   sheet: { backgroundColor: T.bg, borderTopLeftRadius: T.sheetRadius, borderTopRightRadius: T.sheetRadius, maxHeight: '88%' },
   sheetTitle: { fontSize: 18, fontWeight: '800', color: T.navyDeep },
   formName: { fontSize: 15, fontWeight: '600', color: T.navyDeep, marginTop: 4 },
