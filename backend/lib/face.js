@@ -4,6 +4,7 @@ import { HttpError } from './http.js';
 import { isReviewPhone } from './otp.js';
 import { notify } from './push.js';
 import { distance, faceDescriptor, verdict } from './face-local.js';
+import { leadsOf } from './team.js';
 
 // Two face-matching engines. The default ('local') runs free open-source models on our own server (lib/face-local.js).
 // FACE_PROVIDER=rekognition uses Amazon Rekognition CompareFaces instead (Mumbai region by default): set
@@ -150,7 +151,7 @@ export async function faceGate(staff, selfie, kind) {
     throw err;
   }
   must(await db().from('staff').update({ face_fails: 0, face_fails_at: null }).eq('id', staff.id));
-  const admins = must(await db().from('staff').select('id').eq('org_id', staff.org_id).eq('role', 'admin').eq('active', true));
+  const admins = await leadsOf(staff); // admins, and the managers of their branch
   const action = kind === 'check-out' ? 'checked out' : 'checked in';
   await notify(admins.map((a) => a.id).filter((id) => id !== staff.id), {
     title: face.result === 'mismatch' ? 'Face did not match' : 'No face in selfie',

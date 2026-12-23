@@ -52,7 +52,7 @@ export default function StaffListScreen({ navigation, route }) {
       avatarName={user?.name || ''}
       onAvatarPress={() => navigation.navigate('Profile')}
       onBack={route?.name === 'StaffList' ? () => navigation.goBack() : undefined}
-      right={<Button title={t('common.add')} icon="plus" variant="accent" small onPress={() => navigation.navigate('AddStaff', { branches, branchId: branch && branch !== 'none' ? branch : null })} />}
+      right={user?.role === 'admin' ? <Button title={t('common.add')} icon="plus" variant="accent" small onPress={() => navigation.navigate('AddStaff', { branches, branchId: branch && branch !== 'none' ? branch : null })} /> : null}
     >
       <View style={st.search}>
         <Icon name="search" size={19} color={T.onNavyMuted} />
@@ -87,7 +87,7 @@ export default function StaffListScreen({ navigation, route }) {
             subtitle={[s.designation, s.department, branch ? null : branchName(s.branchId)].filter(Boolean).join(' · ') || s.phone}
             right={!s.active
               ? <Chip label={t('staff.off')} tone="red" />
-              : <Chip label={s.role === 'admin' ? t('common.admin') : t('common.staff')} tone={s.role === 'admin' ? 'yellow' : 'grey'} />}
+              : <Chip label={t(`common.${s.role === 'admin' || s.role === 'manager' ? s.role : 'staff'}`)} tone={s.role === 'staff' ? 'grey' : 'yellow'} />}
             onPress={() => navigation.navigate('AddStaff', { staff: s, branches })}
           />
         </View>

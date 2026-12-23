@@ -4,6 +4,7 @@ import { sendCorrectionDecisionEmail } from '../../../lib/email.js';
 import { notify } from '../../../lib/push.js';
 import { fmtLeaveDates } from '../../../lib/leave.js';
 import { assertMonthsOpen } from '../../../lib/month-close.js';
+import { assertInTeam } from '../../../lib/team.js';
 import { applyCorrection, correctionView, correctionWhat } from '../../../lib/corrections.js';
 
 // POST /api/corrections/:id/decide { approve: boolean, note? } (Bearer, admin) -> approving fixes the attendance
@@ -14,6 +15,7 @@ export default route({
     if (typeof b.approve !== 'boolean') throw new HttpError(400, 'Say whether to approve or reject');
     const r = must(await db().from('correction_requests').select('*').eq('id', req.query.id).eq('org_id', admin.org_id).maybeSingle());
     if (!r) throw new HttpError(404, 'Correction request not found');
+    await assertInTeam(admin, r.staff_id, { notSelf: true });
     if (r.status !== 'pending') throw new HttpError(409, `This request was already ${r.status}`);
     await assertMonthsOpen(admin.org_id, [r.date]);
     if (b.approve) await applyCorrection(admin, r);
@@ -38,4 +40,4 @@ export default route({
     }
     return { ok: true, request: correctionView(row, person?.name) };
   },
-}, { admin: true });
+}, { team: true }); // admins, or branch managers for their own branch

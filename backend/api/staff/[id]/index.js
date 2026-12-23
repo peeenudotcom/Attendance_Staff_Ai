@@ -1,6 +1,7 @@
 import { db, must } from '../../../lib/db.js';
 import { route, body, HttpError } from '../../../lib/http.js';
-import { staffFields, adminView } from '../../../lib/staff-fields.js';
+import { staffFields, adminView, managerView, assertManagerHasBranch } from '../../../lib/staff-fields.js';
+import { inTeam, isManager } from '../../../lib/team.js';
 import { assertShiftInOrg } from '../../../lib/shifts.js';
 import { assertBranchInOrg } from '../../../lib/branches.js';
 import { istDay } from '../../../lib/attendance.js';
@@ -12,15 +13,18 @@ async function findInCompany(id, orgId) {
 }
 
 export default route({
-  // GET /api/staff/:id (Bearer, admin)
+  // GET /api/staff/:id (Bearer, admin, or a branch manager for their branch: without pay)
   async GET(req, { staff: admin }) {
-    return adminView(await findInCompany(req.query.id, admin.org_id));
+    const s = await findInCompany(req.query.id, admin.org_id);
+    if (!inTeam(admin, s)) throw new HttpError(404, 'Staff member not found');
+    return isManager(admin) ? managerView(s) : adminView(s);
   },
 
   // PATCH /api/staff/:id { name?, phone?, email?, department?, designation?, salaryType?, salary?, role?, active?,
   //   faceReset? } (Bearer, admin). Switching someone off (active: false) blocks their sign-in; nothing is deleted.
   // faceReset forgets the saved face photo: their next check-in selfie becomes the new one.
   async PATCH(req, { staff: admin }) {
+    if (admin.role !== 'admin') throw new HttpError(403, 'Only admins can do this');
     const target = await findInCompany(req.query.id, admin.org_id);
     if (target.deletion_requested_at) throw new HttpError(409, 'This person deleted their account, so it can no longer be changed');
     const b = body(req);
@@ -35,8 +39,9 @@ export default route({
     }
     if (b.faceReset === true) Object.assign(patch, { face_ref: null, face_ref_at: null });
     if (!Object.keys(patch).length) throw new HttpError(400, 'Nothing to update');
+    assertManagerHasBranch({ ...target, ...patch });
 
-    const losingAdmin = target.role === 'admin' && (patch.role === 'staff' || patch.active === false);
+    const losingAdmin = target.role === 'admin' && ((patch.role && patch.role !== 'admin') || patch.active === false);
     if (losingAdmin) {
       if (target.id === admin.id) throw new HttpError(400, "You can't remove your own admin access");
       const admins = must(await db().from('staff').select('id').eq('org_id', admin.org_id).eq('role', 'admin').eq('active', true));
@@ -49,4 +54,4 @@ export default route({
     if (b.faceReset === true && target.face_ref) await db().storage.from('selfies').remove([target.face_ref]);
     return { ok: true, staff: adminView(data) };
   },
-}, { admin: true });
+}, { team: true }); // changes: admins only

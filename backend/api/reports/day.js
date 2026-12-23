@@ -4,6 +4,7 @@ import { fmtHours, fmtTime, istDay, selfieUrls } from '../../lib/attendance.js';
 import { officeFor, officeOf } from '../../lib/geo.js';
 import { leftEarlyBy } from '../../lib/shifts.js';
 import { dayPeople, daySummary } from '../../lib/day.js';
+import { isManager } from '../../lib/team.js';
 
 // GET /api/reports/day?date=YYYY-MM-DD[&branch=<id>|none] (Bearer, admin) -> everyone's attendance for one day (default: today, IST),
 // or only one branch's people (none = people without a branch)
@@ -15,7 +16,8 @@ export default route({
     const { people: everyone, holiday, shifts } = await dayPeople(admin.org, date);
     const branchRows = must(await db().from('branches').select('*').eq('org_id', admin.org_id).order('name'));
     const branchById = new Map(branchRows.map((b) => [b.id, b]));
-    const only = req.query.branch ? String(req.query.branch) : null;
+    // A branch manager always gets their own branch (nobody, until they are given one).
+    const only = isManager(admin) ? (admin.branch_id || '-') : req.query.branch ? String(req.query.branch) : null;
     const day = only ? everyone.filter(({ s }) => (only === 'none' ? !s.branch_id : s.branch_id === only)) : everyone;
     const today = istDay(new Date());
     const urls = await selfieUrls(day.flatMap(({ s, row: r }) => (r ? [r.check_in_selfie, r.check_out_selfie, r.check_in_face || r.check_out_face ? s.face_ref : null] : [])));
@@ -59,11 +61,12 @@ export default route({
       date,
       holiday,
       office: officeOf(admin.org),
-      branches: branchRows.map((b) => ({ id: b.id, name: b.name })),
+      ...(isManager(admin) ? { managerOf: admin.branch ? { id: admin.branch.id, name: admin.branch.name } : null } : {}),
+      branches: (isManager(admin) ? [] : branchRows).map((b) => ({ id: b.id, name: b.name })),
       summary: { ...daySummary(day), checkedOut: people.filter((p) => p.checkOut !== '—').length },
       // Face checks that could not run (e.g. Amazon refused the key): these went through unchecked.
       faceErrors: day.filter(({ row: r }) => r?.check_in_face === 'error' || r?.check_out_face === 'error').length,
       staff: people,
     };
   },
-}, { admin: true });
+}, { team: true });

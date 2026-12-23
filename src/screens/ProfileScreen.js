@@ -22,7 +22,7 @@ const MenuIcon = ({ name }) => (
 export default function ProfileScreen({ navigation }) {
   const { user, logout } = useAuth();
   const { t, lang, setLang } = useLang();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = ['admin', 'manager'].includes(user?.role); // admin or branch manager
   const [reminders, setReminders] = useState(true);
   useEffect(() => { remindersOn().then(setReminders); }, []);
   const [branch, setBranch] = useState(null); // their branch, if the company uses branches
@@ -75,7 +75,7 @@ export default function ProfileScreen({ navigation }) {
     { icon: 'shield', label: t('profile.privacy'), onPress: () => Linking.openURL(PRIVACY_URL) },
   ].filter(Boolean);
 
-  const roleLabel = isAdmin ? t('common.admin') : t('common.staff');
+  const roleLabel = t(`common.${user?.role === 'admin' ? 'admin' : user?.role === 'manager' ? 'manager' : 'staff'}`);
   const subtitle = [roleLabel, user?.company?.name].filter(Boolean).join(' · ');
 
   return (

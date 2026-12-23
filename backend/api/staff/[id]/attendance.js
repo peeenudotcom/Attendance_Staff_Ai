@@ -1,10 +1,12 @@
 import { db, must } from '../../../lib/db.js';
 import { route, HttpError } from '../../../lib/http.js';
 import { fmtHours, fmtTime, istDay, selfieUrl } from '../../../lib/attendance.js';
+import { assertInTeam } from '../../../lib/team.js';
 
 // GET /api/staff/:id/attendance?month=YYYY-MM (Bearer, admin) -> a staff member's month, with selfie links
 export default route({
   async GET(req, { staff: admin }) {
+    await assertInTeam(admin, req.query.id);
     const month = String(req.query.month || istDay(new Date()).slice(0, 7));
     const match = /^(\d{4})-(\d{2})$/.exec(month);
     if (!match || +match[2] < 1 || +match[2] > 12) throw new HttpError(400, 'Invalid month, use YYYY-MM');
@@ -30,4 +32,4 @@ export default route({
       }))),
     };
   },
-}, { admin: true });
+}, { team: true });
