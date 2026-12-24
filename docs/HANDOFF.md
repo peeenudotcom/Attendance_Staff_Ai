@@ -2,14 +2,15 @@
 
 Read `CLAUDE.md` first for the full picture. This file is the short "what's happening now" list.
 
-## Store status
-- **Live:** 1.0 (iOS build 15, Android version code 7).
-- **In review since 23 Dec:** 1.0.1 (iOS build 19, Android version code 9), both from main `ce6e7bf`. Keep the review
-  demo accounts (9000000001 / 9000000002, Demo Company) exactly as they are until both are approved.
-- **Next release: 1.0.2.** `app.json` version is already 1.0.2 and everything below is merged to main. Build it only
-  after 1.0.1 is approved. The owner tested a 1.0.2 preview APK on 23 Dec (it works; the Play Store Haazri had to be
-  uninstalled first because of the different signing key).
-- Haazri Test (TestFlight, builds 18-20) is a lost Codex experiment. After 1.0.1 is approved the owner deletes it.
+## Store status (24 Dec 2026)
+- **Live:** 1.0.1 in both stores (approved 24 Dec).
+- **In review:** 1.0.2, built from main `2bda07e`: iOS build 20 (submitted with screenshots, keywords, App Privacy
+  update) and the Android Play Store build (Production, with release notes, Data safety update, new screenshots and
+  the search sentence). Keep the review demo accounts (9000000001 / 9000000002, Demo Company) unchanged until both
+  approve.
+- Android push is set up (Firebase project `tarahut-haazri`; Expo env `GOOGLE_SERVICES_JSON` for preview and
+  production; FCM V1 key in Expo credentials). The 1.0.2 preview APK (build 2bda07e) has it.
+- Haazri Test (TestFlight, builds 18-20) is a lost Codex experiment; the owner can delete it.
 
 ## Merged to main in this stretch (Dec 2026)
 - PR #44-#48: branches, branch managers, QR kiosk (migration 019), in-app business sign-up and "Need help signing in?",
@@ -28,13 +29,9 @@ Read `CLAUDE.md` first for the full picture. This file is the short "what's happ
 - Migrations 001-021 are all applied in Supabase.
 
 ## Next, in order
-1. Watch the 1.0.1 reviews; answer reviewer messages.
-2. When 1.0.1 is approved, the owner releases 1.0.2 following `docs/RELEASE_1.0.2.md`:
-   - first the Firebase set-up in `docs/ANDROID_PUSH.md` (Android push), then preview APK, then store builds;
-   - paste the What's new text, the new screenshots and the search keywords;
-   - update the store "data collected" answers (address, bank/UPI, date of birth, emergency contact).
-   - Afterwards point the `/android` redirect in `backend/vercel.json` at the new preview APK (ask the owner for the
-     EAS build link).
+1. Watch the 1.0.2 reviews; answer reviewer messages.
+2. Point the `/android` redirect in `backend/vercel.json` at the 1.0.2 preview APK (owner to send the
+   `expo.dev/artifacts/eas/….apk` link from the build page's Download button).
 3. Optional: WhatsApp announcement template `haazri_announcement` (Utility, `Message from {{1}}: {{2}}`), then Vercel env
    `WHATSAPP_ANNOUNCE_TEMPLATE` and redeploy. Until then the WhatsApp box in Announcements is greyed out.
 4. Native-speaker check of Punjabi and Hindi strings (`src/i18n/strings/`), many new ones in this stretch.
@@ -57,5 +54,6 @@ Read `CLAUDE.md` first for the full picture. This file is the short "what's happ
 - Logs: Vercel project `prj_HQyVSlkBNdD1HgZAV4icCMrHhMJB` (runtime logs), Supabase project `oilkvoexlvhkjthpvgfr`.
 - App preview in a browser: `npx expo export -p web`, serve the folder, and route `https://haazri.tarahutaibuilds.com/api/**`
   to a local server running the real routes against an in-memory database (camera, location and push need a phone).
-- No EXPO_TOKEN in cloud sessions: EAS builds and `eas update` run on the owner's Mac. GitHub is reached with `gh api`
+- No EXPO_TOKEN in cloud sessions: EAS builds and `eas update` run on the owner's Mac (new Mac: repo in
+  ~/Documents/GitHub/Attendance_Staff_Ai, use `npx eas-cli …` because `eas` isn't on its PATH). GitHub is reached with `gh api`
   (REST only). The Supabase tool may be missing: give the owner SQL to run in the SQL Editor.
