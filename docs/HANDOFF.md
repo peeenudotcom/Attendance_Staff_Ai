@@ -30,8 +30,7 @@ Read `CLAUDE.md` first for the full picture. This file is the short "what's happ
 
 ## Next, in order
 1. Watch the 1.0.2 reviews; answer reviewer messages.
-2. Point the `/android` redirect in `backend/vercel.json` at the 1.0.2 preview APK (owner to send the
-   `expo.dev/artifacts/eas/….apk` link from the build page's Download button).
+2. Done: `/android` points at the 1.0.2 preview APK (build c9b4a443). Update it again with each new preview build.
 3. Optional: WhatsApp announcement template `haazri_announcement` (Utility, `Message from {{1}}: {{2}}`), then Vercel env
    `WHATSAPP_ANNOUNCE_TEMPLATE` and redeploy. Until then the WhatsApp box in Announcements is greyed out.
 4. Native-speaker check of Punjabi and Hindi strings (`src/i18n/strings/`), many new ones in this stretch.
