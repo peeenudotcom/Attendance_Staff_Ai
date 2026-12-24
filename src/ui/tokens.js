@@ -26,6 +26,7 @@ const NAVY = {
   amber: '#D99A00', amberSoft: '#FDF1D6',
   red: '#C62828', redSoft: '#FDECEC',
   blue: '#7CC4E8', blueSoft: '#E6F4FB',
+  purple: '#8B6CC7', purpleSoft: '#EFE9F8', purpleInk: '#6A4FA8',
   onPrimary: '#FFFFFF',    // text on primary (navy) buttons
   amberInk: '#9A6B00', blueInk: '#2B7DA6', // readable amber and blue text on their soft backgrounds
   statusBar: 'dark-content',
@@ -64,6 +65,7 @@ const BEIGE = {
   amber: '#C98A00', amberSoft: '#FBEFD3',
   red: '#B42318', redSoft: '#FBE9E6',
   blue: '#6FB3D2', blueSoft: '#E7F2F6',
+  purple: '#8B6CC7', purpleSoft: '#EFE9F8', purpleInk: '#6A4FA8', // holidays (leave is blue)
   onPrimary: '#FFFFFF',    // text on primary (navy) buttons
   amberInk: '#9A6B00', blueInk: '#2B7DA6', // readable amber and blue text on their soft backgrounds
   statusBar: 'dark-content',
@@ -104,6 +106,7 @@ const BEIGE_DARK = {
   amber: '#E3AC3E', amberSoft: '#3A2F17',
   red: '#F07065', redSoft: '#3D201C',
   blue: '#7CC4E4', blueSoft: '#1B2F38',
+  purple: '#B59CF0', purpleSoft: '#2C2440', purpleInk: '#C4AFF5',
   amberInk: '#E3AC3E', blueInk: '#7CC4E4',
   statusBar: 'light-content',
   radius: 14,
@@ -126,7 +129,7 @@ export const AVATAR_TINTS = LOOK === 'navy'
 
 /** Colour for a day / person status. */
 export const STATUS_COLOR = {
-  present: T.green, late: T.amber, half: T.amber, absent: T.red, leave: T.blue, holiday: T.blue, off: T.textFaint,
+  present: T.green, late: T.amber, half: T.amber, absent: T.red, leave: T.blue, holiday: T.purple, off: T.textFaint,
   pending: T.textFaint, before: T.textFaint, left: T.textFaint,
 };
 
@@ -168,7 +171,7 @@ export function applyTheme(dark) {
   Object.assign(T, BEIGE_DARK);
   AVATAR_TINTS.splice(0, AVATAR_TINTS.length, ...DARK_TINTS);
   Object.assign(STATUS_COLOR, {
-    present: T.green, late: T.amber, half: T.amber, absent: T.red, leave: T.blue, holiday: T.blue, off: T.textFaint,
+    present: T.green, late: T.amber, half: T.amber, absent: T.red, leave: T.blue, holiday: T.purple, off: T.textFaint,
     pending: T.textFaint, before: T.textFaint, left: T.textFaint,
   });
 }

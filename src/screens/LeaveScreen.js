@@ -6,7 +6,7 @@ import { leaveAPI } from '../services/api';
 import { useLang, fmtDay, fmtMonth, monthLong, monthShort } from '../i18n';
 import '../i18n/strings/leave';
 import {
-  Screen, AppHeader, ViewToggle, WeekStrip, MonthGrid, Chip, Button, StatRow, ListRow, Field, DateBox, Select,
+  Screen, AppHeader, ChoiceRow, ViewToggle, WeekStrip, MonthGrid, Chip, Button, StatRow, ListRow, Field, DateBox, Select,
   SectionTitle, Subtle, Divider, Empty, Loading, Card, Icon, T,
   istToday, addDays, weekOf, monthWeeks, shiftMonth, datesBetween,
 } from '../ui';
@@ -161,7 +161,7 @@ export function useLeaveForm() {
 /** The "Month view" pill for the header. */
 export function LeaveViewToggle({ form }) {
   const { t } = useLang();
-  return <ViewToggle label={form.view === 'week' ? t('common.monthView') : t('common.weekView')} onPress={form.toggleView} />;
+  return <ViewToggle label={form.view === 'week' ? t('common.weekView') : t('common.monthView')} onPress={form.toggleView} />; // shows the view you're in
 }
 
 /** The calendar on the navy header: tap the first day, then the last day. */
@@ -212,10 +212,10 @@ export function MyLeave({ navigation, form }) {
       <Text style={st.h1}>{t('leave.requestLeave')}</Text>
       <Subtle style={st.h1Sub}>{t('leave.requestSub')}</Subtle>
 
-      {/* A dropdown; with a paid-leave limit, each type says whether it uses the balance. */}
-      <Select label={t('leave.leaveType')} style={{ marginTop: 22, marginBottom: 0 }} value={type} onChange={setType}
-        options={LEAVE_TYPES.map((k) => ({ value: k, label: leaveTypeLong(t, k),
-          hint: balance?.limited ? t(k === 'unpaid' ? 'leave.hintUnpaid' : 'leave.hintUsesBalance') : undefined }))} />
+      {/* All four types visible as buttons (a dropdown hid them: staff thought there was only Casual). */}
+      <Text style={[st.typeLabel, { marginTop: 22 }]}>{t('leave.leaveType')}</Text>
+      <ChoiceRow options={LEAVE_TYPES.map((k) => ({ value: k, label: t(`leave.${k}`) }))} value={type} onChange={setType} />
+      {balance?.limited ? <Subtle style={{ marginTop: 8 }}>{t(type === 'unpaid' ? 'leave.hintUnpaid' : 'leave.hintUsesBalance')}</Subtle> : null}
 
       <View style={st.dateRow}>
         <DateBox label={t('leave.from')} value={fmtDay(t, from)} onPress={form.focusFrom}
@@ -291,6 +291,7 @@ export default function LeaveScreen({ navigation, route }) {
 }
 
 const st = StyleSheet.create({
+  typeLabel: { fontSize: 14, fontWeight: '600', color: T.textMuted, marginBottom: 8 },
   navRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
   navBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: T.onNavyGlass },
   navLabel: { flex: 1, textAlign: 'center', color: T.onNavyMuted, fontSize: 14, fontWeight: '600' },
