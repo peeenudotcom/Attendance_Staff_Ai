@@ -91,7 +91,7 @@ export function Screen({ header, children, refreshing, onRefresh, scroll = true,
   ) : <View style={{ flex: 1 }}>{children}</View>;
   const content = (
     <View style={{ flex: 1, backgroundColor: T.page }}>
-      <StatusBar barStyle="dark-content" backgroundColor={T.page} />
+      <StatusBar barStyle={T.statusBar} backgroundColor={T.page} />
       {header}
       <View style={s.sheet}>
         {body}
@@ -196,7 +196,7 @@ export function MonthGrid({ weeks, selected, dots = {}, onPress }) {
 export function Chip({ label, tone = 'grey', icon, style }) {
   const tones = {
     grey: [T.surface, T.textMuted], yellow: [T.yellowSoft, T.text], green: [T.greenSoft, T.green],
-    amber: [T.amberSoft, '#9A6B00'], red: [T.redSoft, T.red], blue: [T.blueSoft, '#2B7DA6'],
+    amber: [T.amberSoft, T.amberInk], red: [T.redSoft, T.red], blue: [T.blueSoft, T.blueInk],
   };
   const [bg, fg] = tones[tone] || tones.grey;
   return (
@@ -213,7 +213,7 @@ export function Chip({ label, tone = 'grey', icon, style }) {
  */
 export function Button({ title, onPress, variant = 'primary', icon, busy, disabled, small, style }) {
   const v = {
-    primary: { bg: T.navy, fg: T.white, border: T.navy },
+    primary: { bg: T.navy, fg: T.onPrimary, border: T.navy },
     accent: { bg: T.yellow, fg: T.onYellow, border: T.yellow },
     outline: { bg: T.bg, fg: T.navyDeep, border: T.line },
     danger: { bg: T.bg, fg: T.red, border: T.red },
@@ -410,7 +410,7 @@ const s = StyleSheet.create({
   segOn: { backgroundColor: T.white, ...T.shadow },
   segText: { color: T.onNavyMuted, fontSize: 15, fontWeight: '600' },
   segBadge: { marginLeft: 8, minWidth: 22, height: 22, borderRadius: 11, backgroundColor: T.navy, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
-  segBadgeText: { color: T.white, fontSize: 12, fontWeight: '700' },
+  segBadgeText: { color: T.onPrimary, fontSize: 12, fontWeight: '700' },
   viewToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 22, borderWidth: 1, borderColor: T.glassBorder, backgroundColor: T.onNavyGlass, ...T.shadow, paddingVertical: 9, paddingHorizontal: 12 },
   viewToggleText: { color: T.onNavy, fontSize: 13, fontWeight: '600', maxWidth: 96 },
 

@@ -528,12 +528,12 @@ function DayDetail({ t, day, navigation }) {
 function statusLine(t, p) {
   switch (p.status) {
     case 'present': return [{ text: t('register.checkedIn'), color: T.green, icon: 'check-circle' }];
-    case 'late': return [{ text: t('register.checkedIn'), color: T.green, icon: 'check-circle' }, { text: t('common.late'), color: '#9A6B00' }];
-    case 'half': return [{ text: t('register.checkedIn'), color: T.green, icon: 'check-circle' }, { text: t('common.half'), color: '#9A6B00' }];
+    case 'late': return [{ text: t('register.checkedIn'), color: T.green, icon: 'check-circle' }, { text: t('common.late'), color: T.amberInk }];
+    case 'half': return [{ text: t('register.checkedIn'), color: T.green, icon: 'check-circle' }, { text: t('common.half'), color: T.amberInk }];
     case 'pending': return [{ text: t('common.notYet'), color: T.textMuted, icon: 'user' }];
     case 'absent': return [{ text: t('common.absent'), color: T.red, icon: 'x-circle' }];
-    case 'leave': return [{ text: t('common.onLeave'), color: '#2B7DA6', icon: 'sun' }];
-    case 'holiday': return [{ text: t('common.holiday'), color: '#2B7DA6', icon: 'gift' }];
+    case 'leave': return [{ text: t('common.onLeave'), color: T.blueInk, icon: 'sun' }];
+    case 'holiday': return [{ text: t('common.holiday'), color: T.blueInk, icon: 'gift' }];
     case 'off': return [{ text: t('common.off'), color: T.textMuted, icon: 'moon' }];
     default: return [{ text: t(`common.${p.status}`), color: T.textMuted }];
   }

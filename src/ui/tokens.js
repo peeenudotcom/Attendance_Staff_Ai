@@ -26,6 +26,9 @@ const NAVY = {
   amber: '#D99A00', amberSoft: '#FDF1D6',
   red: '#C62828', redSoft: '#FDECEC',
   blue: '#7CC4E8', blueSoft: '#E6F4FB',
+  onPrimary: '#FFFFFF',    // text on primary (navy) buttons
+  amberInk: '#9A6B00', blueInk: '#2B7DA6', // readable amber and blue text on their soft backgrounds
+  statusBar: 'dark-content',
   radius: 14,
   radiusLg: 20,
   sheetRadius: 28,
@@ -61,6 +64,9 @@ const BEIGE = {
   amber: '#C98A00', amberSoft: '#FBEFD3',
   red: '#B42318', redSoft: '#FBE9E6',
   blue: '#6FB3D2', blueSoft: '#E7F2F6',
+  onPrimary: '#FFFFFF',    // text on primary (navy) buttons
+  amberInk: '#9A6B00', blueInk: '#2B7DA6', // readable amber and blue text on their soft backgrounds
+  statusBar: 'dark-content',
   radius: 14,
   radiusLg: 20,
   sheetRadius: 28,
@@ -69,6 +75,45 @@ const BEIGE = {
   tabBar: 'rgba(255,253,248,0.62)', tabBarSolid: 'rgba(255,253,248,0.96)', tabOn: 'rgba(232,199,126,0.28)', tabBorder: 'rgba(255,253,248,0.95)',
   shadowInk: '#3A2E1A', tint: 'rgba(46,41,34,0.06)', scrim: 'rgba(31,27,22,0.72)',
 };
+
+// Dark mode (You → Appearance): the beige look at night. Same names, so every screen follows; status colours stay
+// recognisable (green present, amber late, red absent, blue leave) but brighter on the dark background.
+const BEIGE_DARK = {
+  navy: '#EADFCB',          // primary buttons: light cream on dark
+  onPrimary: '#1A1712',
+  navyDeep: '#F3EADB',
+  page: '#14110D',
+  white: '#2A251E',         // raised controls (chosen segment, avatar ring)
+  onNavy: '#F3EADB',
+  onNavyMuted: '#A99F8E',
+  onNavyLine: 'rgba(243,234,219,0.10)',
+  onNavyGlass: 'rgba(42,37,30,0.88)',
+  onNavyGlassStrong: '#3A332A',
+  glassBorder: 'rgba(255,255,255,0.08)',
+  shadow: { shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  yellow: '#E8C77E',
+  yellowSoft: '#3A3122',
+  onYellow: '#1F1B16',
+  bg: '#1C1814',            // sheet
+  surface: '#29241D',       // inputs, chips
+  text: '#F1E9DC',
+  textMuted: '#A99F8E',
+  textFaint: '#7A7266',
+  line: '#3A342B',
+  green: '#4CC38A', greenSoft: '#1C3326',
+  amber: '#E3AC3E', amberSoft: '#3A2F17',
+  red: '#F07065', redSoft: '#3D201C',
+  blue: '#7CC4E4', blueSoft: '#1B2F38',
+  amberInk: '#E3AC3E', blueInk: '#7CC4E4',
+  statusBar: 'light-content',
+  radius: 14,
+  radiusLg: 20,
+  sheetRadius: 28,
+  pad: 18,
+  tabBar: 'rgba(28,24,20,0.72)', tabBarSolid: 'rgba(28,24,20,0.96)', tabOn: 'rgba(232,199,126,0.22)', tabBorder: 'rgba(255,255,255,0.08)',
+  shadowInk: '#000000', tint: 'rgba(255,255,255,0.05)', scrim: 'rgba(0,0,0,0.78)',
+};
+const DARK_TINTS = ['#3A3122', '#22301F', '#3A2420', '#302A22', '#3A3424', '#1F2E31'];
 
 // Which look the app uses. 'navy' brings back the 1.0.1 navy and yellow look.
 export const LOOK = 'beige';
@@ -94,6 +139,7 @@ export const STATUS_COLOR = {
 export const BRAND = { logoUrl: null, name: null, color: null };
 
 const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const mixInk = (hex, amount) => `#${hexRgb(hex).map((c) => Math.round(c + (28 - c) * amount).toString(16).padStart(2, '0')).join('')}`;
 const mixWhite = (hex, amount) => `#${hexRgb(hex).map((c) => Math.round(c + (255 - c) * amount).toString(16).padStart(2, '0')).join('')}`;
 
 export function applyBrand(brand) {
@@ -106,7 +152,23 @@ export function applyBrand(brand) {
   Object.assign(T, {
     yellow: brand.color,
     onYellow: brand.onColor || '#1F1B16',
-    yellowSoft: mixWhite(brand.color, 0.86),
+    yellowSoft: IS_DARK ? mixInk(brand.color, 0.72) : mixWhite(brand.color, 0.86),
     tabOn: `rgba(${r},${g},${b},0.28)`,
+  });
+}
+
+/**
+ * Dark mode: switches every colour to BEIGE_DARK. Like applyBrand, it must run before any screen is loaded
+ * (App.js does it from the saved choice, src/services/theme.js). Call before applyBrand.
+ */
+export let IS_DARK = false;
+export function applyTheme(dark) {
+  IS_DARK = !!dark;
+  if (!dark || LOOK === 'navy') return;
+  Object.assign(T, BEIGE_DARK);
+  AVATAR_TINTS.splice(0, AVATAR_TINTS.length, ...DARK_TINTS);
+  Object.assign(STATUS_COLOR, {
+    present: T.green, late: T.amber, half: T.amber, absent: T.red, leave: T.blue, holiday: T.blue, off: T.textFaint,
+    pending: T.textFaint, before: T.textFaint, left: T.textFaint,
   });
 }

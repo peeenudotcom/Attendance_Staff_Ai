@@ -6,7 +6,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
 import { ThemeProvider } from './src/context/ThemeContext';
 import { loadSavedBrand } from './src/services/brand';
-import { applyBrand } from './src/ui/tokens';
+import { applyBrand, applyTheme, T } from './src/ui/tokens';
+import { followPhone, loadTheme } from './src/services/theme';
 import { LanguageProvider } from './src/i18n';
 
 // Phones set to very large text would push screens off the edge; let text grow a little, not without limit.
@@ -19,16 +20,18 @@ let AppNavigator = null;
 function AppContent() {
   const [ready, setReady] = React.useState(false);
   React.useEffect(() => {
-    loadSavedBrand().then((brand) => {
+    Promise.all([loadTheme(), loadSavedBrand()]).then(([dark, brand]) => {
+      applyTheme(dark); // dark mode first, then the company's colour on top
       applyBrand(brand);
       AppNavigator = require('./src/navigation/AppNavigator').default;
       setReady(true);
     });
+    return followPhone();
   }, []);
   if (!ready) return null;
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style={T.statusBar === 'light-content' ? 'light' : 'dark'} />
       <AppNavigator />
     </>
   );

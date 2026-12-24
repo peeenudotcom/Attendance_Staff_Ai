@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, Image, Dimensions, Linking } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, Image, Dimensions, Linking, Platform, ActivityIndicator } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Location from 'expo-location';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
@@ -53,7 +53,8 @@ export default function MarkAttendanceScreen({ route, navigation }) {
   const [loading, setLoading] = useState(false);
   const [locationLoading, setLocationLoading] = useState(true);
   const [company, setCompany] = useState(null);
-  // Why there is no location: 'denied' (permission), 'off' (location services off) or 'unavailable' (no GPS fix).
+  // Why there is no location: 'denied' (permission, can ask again), 'blocked' (permission refused for good: only the
+  // phone's settings can allow it), 'off' (location services off) or 'unavailable' (no GPS fix).
   const [locError, setLocError] = useState(null);
   // After submitting: { ok: true, time } or { ok: false, network, face, message }. Staff must always know whether it was recorded.
   const [result, setResult] = useState(null);
@@ -83,9 +84,15 @@ export default function MarkAttendanceScreen({ route, navigation }) {
     setLocationLoading(true);
     setLocError(null);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') { setLocError('denied'); return; }
-      if (!(await Location.hasServicesEnabledAsync())) { setLocError('off'); return; }
+      const { status, canAskAgain } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') { setLocError(canAskAgain === false ? 'blocked' : 'denied'); return; }
+      if (!(await Location.hasServicesEnabledAsync())) {
+        // Android: Google's own "Turn on location" popup, so staff can switch it on without leaving the app.
+        // iPhones don't allow that: the message gives the steps instead.
+        if (Platform.OS !== 'android') { setLocError('off'); return; }
+        try { await Location.enableNetworkProviderAsync(); } catch { setLocError('off'); return; }
+        if (!(await Location.hasServicesEnabledAsync())) { setLocError('off'); return; }
+      }
       // A weak GPS signal indoors can take a long time; give up after 20 seconds so staff aren't left waiting.
       const loc = await Promise.race([
         Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
@@ -262,13 +269,20 @@ export default function MarkAttendanceScreen({ route, navigation }) {
 
       {!selfie && !result && (
         <View style={s.shutterWrap}>
-          <TouchableOpacity onPress={takeSelfie} disabled={shooting} activeOpacity={0.75} style={s.shutterOuter}
-            accessibilityRole="button" accessibilityLabel={t('mark.takeSelfie')}>
+          {/* The selfie waits for the location: check-in can't be sent without it, so don't let staff take one first. */}
+          <TouchableOpacity onPress={takeSelfie} disabled={shooting || !location} activeOpacity={0.75} style={[s.shutterOuter, !location && { opacity: 0.4 }]}
+            accessibilityRole="button" accessibilityLabel={t('mark.takeSelfie')} accessibilityState={{ disabled: shooting || !location }}>
             <View style={[s.shutterInner, shooting && { opacity: 0.5 }]}>
               <Icon name="camera" size={24} color={T.onYellow} />
             </View>
           </TouchableOpacity>
-          <Text style={s.shutterLabel}>{t('mark.takeSelfie')}</Text>
+          {location ? <Text style={s.shutterLabel}>{t('mark.takeSelfie')}</Text>
+            : locationLoading ? (
+              <View style={s.waitRow}>
+                <ActivityIndicator size="small" color={T.textMuted} />
+                <Text style={s.waitText}>{t('mark.waitLocation')}</Text>
+              </View>
+            ) : <Text style={s.waitText}>{t('mark.locationFirst')}</Text>}
         </View>
       )}
 
@@ -300,10 +314,17 @@ export default function MarkAttendanceScreen({ route, navigation }) {
           <Card tone="red">
             <Text style={[s.cardTitle, { color: T.red }]}>{t('mark.locErrTitle')}</Text>
             <Text style={s.cardText}>
-              {locError === 'denied' ? t('mark.locDenied') : locError === 'off' ? t('mark.locOff') : t('mark.locUnavailable')}
+              {locError === 'denied' ? t('mark.locDeniedAsk') : locError === 'blocked' ? t('mark.locDenied')
+                : locError === 'off' ? t(Platform.OS === 'android' ? 'mark.locOffAndroid' : 'mark.locOffIos') : t('mark.locUnavailable')}
             </Text>
-            <Button title={t('common.tryAgain')} icon="refresh-cw" onPress={getLocation} style={{ marginTop: 16 }} />
-            {locError !== 'unavailable' && (
+            <Button
+              title={locError === 'off' && Platform.OS === 'android' ? t('mark.turnOnLocation') : locError === 'denied' ? t('mark.allowLocation') : t('common.tryAgain')}
+              icon={locError === 'off' || locError === 'denied' ? 'map-pin' : 'refresh-cw'}
+              onPress={getLocation}
+              style={{ marginTop: 16 }}
+            />
+            {/* The app's settings page only helps when the permission was refused for good. */}
+            {locError === 'blocked' && (
               <Button title={t('mark.openSettings')} variant="outline" icon="settings" onPress={() => Linking.openSettings()} style={{ marginTop: 10 }} />
             )}
             <TouchableOpacity onPress={askCorrection} style={{ marginTop: 14 }} hitSlop={8}>
@@ -351,6 +372,8 @@ const s = StyleSheet.create({
   shutterOuter: { width: 72, height: 72, borderRadius: 36, borderWidth: 3, borderColor: T.navy, alignItems: 'center', justifyContent: 'center' },
   shutterInner: { width: 58, height: 58, borderRadius: 29, backgroundColor: T.yellow, alignItems: 'center', justifyContent: 'center' },
   shutterLabel: { fontSize: 14, fontWeight: '700', color: T.navyDeep, marginTop: 6 },
+  waitRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  waitText: { fontSize: 14, fontWeight: '600', color: T.textMuted, marginTop: 6, textAlign: 'center' },
 
   locRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 12, paddingVertical: 8, paddingHorizontal: 10, borderWidth: 1, borderColor: T.line, borderRadius: T.radius },
   locIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
