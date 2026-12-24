@@ -38,7 +38,7 @@ Short version (Google Play "Release notes", App Store "What's New in This Versio
 5. **Search words** (so "Tara Hut Haazri", "hazri" and "hajri" find the app):
    - App Store Connect → Haazri → the 1.0.2 version → App Information area of the version page → **Keywords**: replace
      the box with this one line, then Save (it can only change with a new version):
-     `tara,hut,hazri,hajri,haziri,hajiri,staff,check in,leave,payroll,salary,employee,hr,shift,clock in`
+     `tara,hut,hazri,hajri,haziri,hajiri,staff,check in,leave,payroll,salary,employee,hr,shift,tarahut`
    - Play Console → Haazri → Grow users → Store presence → Main store listing → **Full description**: add this as the
      last paragraph, then Save (Play allows this any time, no new build needed; do it after the 1.0.1 review ends):
      `The name comes from haazri (also written hazri or hajri), the Hindi and Punjabi word for attendance. You may also see us as Tara Hut Haazri.`
