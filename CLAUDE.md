@@ -115,7 +115,7 @@ Hosting and accounts (IDs are not secrets):
 Details and order in `docs/HANDOFF.md`.
 1. Watch the 1.0.2 reviews (Apple and Google, sent 24 Dec); answer reviewer messages; keep the demo accounts unchanged.
    The owner can delete TestFlight "Haazri Test" (a lost Codex experiment from code that was never pushed).
-2. Update the `/android` redirect in backend/vercel.json to the 1.0.2 preview APK (owner to send its download link).
+2. `/android` (backend/vercel.json) points at the 1.0.2 preview APK (build c9b4a443, from `2bda07e`).
    Firebase for Android push is set up (Expo env GOOGLE_SERVICES_JSON + FCM V1 key, Firebase project `tarahut-haazri`).
    Android auto-submit has no Play service account: upload the .aab in Play Console. The owner's new Mac has the repo
    at ~/Documents/GitHub/Attendance_Staff_Ai; `eas` isn't on its PATH, so use `npx eas-cli …`.
