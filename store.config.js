@@ -44,12 +44,12 @@ module.exports = {
     categories: ['BUSINESS'],
     info: {
       'en-US': {
-        title: 'TARAhut Haazri',
+        title: 'Haazri - Team Attendance', // renamed 24 Dec 2026 (same on Google Play)
         subtitle: 'Selfie attendance for teams',
         description,
-        // 100 characters at most. Words already in the title and subtitle (TARAhut, Haazri, selfie, attendance, teams)
-        // are searched anyway, so this adds the split name (tara, hut) and other spellings of haazri.
-        keywords: ['tara', 'hut', 'hazri', 'hajri', 'haziri', 'hajiri', 'staff', 'check in', 'leave', 'payroll', 'salary', 'employee', 'hr', 'shift', 'clock in'],
+        // 100 characters at most. Words already in the title and subtitle (Haazri, team, attendance, selfie) are searched
+        // anyway, so this adds the brand (tarahut, also split as tara hut) and other spellings of haazri.
+        keywords: ['tara', 'hut', 'hazri', 'hajri', 'haziri', 'hajiri', 'staff', 'check in', 'leave', 'payroll', 'salary', 'employee', 'hr', 'shift', 'tarahut'],
         promoText: 'Selfie and location check-in, leave, corrections and reminders for your whole team.',
         supportUrl: 'https://haazri.tarahutaibuilds.com/support',
         marketingUrl: 'https://tarahutaibuilds.com',

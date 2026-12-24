@@ -6,7 +6,7 @@ owner account tarahutAIBuilds@gmail.com. Website tarahutaibuilds.com (verified).
 | | |
 | --- | --- |
 | Package name (final, can never change) | **com.tarahut.attendance** |
-| App name on Play | **TARAhut Haazri: Attendance** (or just *TARAhut Haazri*) |
+| App name on Play | **Haazri - Team Attendance** (renamed 24 Dec 2026, same as the App Store) |
 | Home-screen label | Haazri |
 | Version | `version` in `app.json` (now **1.0.0**) is the name users see; the **versionCode** is kept by EAS and goes up by one on every production build |
 | Target / compile / min SDK | **36 / 36 / 24** (Expo SDK 54, React Native 0.81). Play requires API 36 for new apps from 31 Aug 2026 |
@@ -46,7 +46,7 @@ store the file in a password manager, not in git.
 
 | Field | Value | Limit |
 | --- | --- | --- |
-| App name | TARAhut Haazri: Attendance | 30 |
+| App name | Haazri - Team Attendance | 30 (24 used) |
 | Short description | Selfie and location attendance, leave and reminders for your team | 80 (65 used) |
 | App icon | `assets/store/play-icon-512.png` (512 × 512, 32-bit PNG) | |
 | Feature graphic | `assets/store/play-feature-graphic.png` (1024 × 500) | |
