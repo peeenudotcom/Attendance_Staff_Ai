@@ -26,10 +26,19 @@ Read `CLAUDE.md` first for the full picture. This file is the short "what's happ
   company's records with a 30-day undo, company branding (logo + colour, switched on per company in Clients),
   correction "Other" + dropdowns, announcements (app banner, push, email, optional WhatsApp, holiday, seen-by),
   in-person one-time sign-in codes, email optional when adding staff, privacy policy updated.
+- PR #52-#54: handover notes; `/android` points at the 1.0.2 preview APK.
+- PR #55 (after the 1.0.2 builds, so NOT in them): dark mode (You → Appearance: Light / Dark / Auto, remembered;
+  `applyTheme` + `BEIGE_DARK` in `src/ui/tokens.js`, `src/services/theme.js`, applied before screens load and the app
+  restarts once on change); the selfie button waits for the location; Android shows Google's "Turn on location" popup
+  (`enableNetworkProviderAsync`), "Open settings" only when the permission was refused for good. `version` stays 1.0.2
+  so it can go out as an instant update; "Auto" on iPhones needs the next store build (`userInterfaceStyle: automatic`).
 - Migrations 001-021 are all applied in Supabase.
 
 ## Next, in order
 1. Watch the 1.0.2 reviews; answer reviewer messages.
+1b. When BOTH stores have approved 1.0.2 (not before: reviewers must test what they were sent), the owner sends PR #55
+   to phones on their Mac: `cd ~/Documents/GitHub/Attendance_Staff_Ai && git pull && npx eas-cli update --channel
+   production --message "Dark mode and location fixes"`. Then also `--channel preview` for the test APK.
 2. Done: `/android` points at the 1.0.2 preview APK (build c9b4a443). Update it again with each new preview build.
 3. Optional: WhatsApp announcement template `haazri_announcement` (Utility, `Message from {{1}}: {{2}}`), then Vercel env
    `WHATSAPP_ANNOUNCE_TEMPLATE` and redeploy. Until then the WhatsApp box in Announcements is greyed out.
@@ -38,6 +47,9 @@ Read `CLAUDE.md` first for the full picture. This file is the short "what's happ
    what exists, asks only what's needed, keeps a running list, and builds everything together when told "build".
 
 ## Waiting on the owner (nothing to code)
+- Staff on older versions only get announcements by email (and push on iPhone) until they update to 1.0.2; an
+  announcement sent on 24 Dec showed "Seen by 0 of 8" for that reason. Tell staff to update once 1.0.2 is live.
+- One of the owner's phones still runs the old 1.0 (maroon design, dark toggle that didn't save): update it from the store.
 - Tick "Doesn't mark attendance" for themselves in each existing company (only new sign-ups get it automatically).
 - Try on the live dashboard: an announcement, a sign-in code, branding for a company (Clients → Branding).
 - Switch off one of the duplicate "Vishu" staff entries in TARAhutAIBuilds (numbers ending 3184 and 4697).

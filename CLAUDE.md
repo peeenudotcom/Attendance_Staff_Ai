@@ -11,7 +11,7 @@ companies: TARAhutAIBuilds (own staff) and My Visa Guide (admin Rohit Sethi).
 
 | Part | Location | Notes |
 | --- | --- | --- |
-| Mobile app (Expo SDK 54, RN 0.81) | `App.js`, `src/` (screens, services/api.js, navigation) | iOS + Android, package/bundle `com.tarahut.attendance`. Design kit in `src/ui` (beige look, `LOOK` in tokens.js; use it, no ad-hoc colours; a company's brand colour replaces the gold accent via `applyBrand`); English/Punjabi/Hindi in `src/i18n` (each screen's words in `src/i18n/strings/<name>.js`, every key in en, pa, hi). Tabs: Register, Requests (admin) or Leave (staff), Staff (admin), You |
+| Mobile app (Expo SDK 54, RN 0.81) | `App.js`, `src/` (screens, services/api.js, navigation) | iOS + Android, package/bundle `com.tarahut.attendance`. Design kit in `src/ui` (beige look, `LOOK` in tokens.js; use it, no ad-hoc colours, since dark mode swaps every token via `applyTheme`; a company's brand colour replaces the gold accent via `applyBrand`); English/Punjabi/Hindi in `src/i18n` (each screen's words in `src/i18n/strings/<name>.js`, every key in en, pa, hi). Tabs: Register, Requests (admin) or Leave (staff), Staff (admin), You |
 | Backend API (Vercel functions, Node 24) | `backend/api/**`, shared logic in `backend/lib/` | Deployed at https://haazri.tarahutaibuilds.com/api |
 | Web dashboard (admins) | `backend/public/dashboard/` (plain JS) | https://haazri.tarahutaibuilds.com/dashboard |
 | Public pages | `backend/public/` (privacy, support, delete-account, get) | Required by the stores |
@@ -111,10 +111,12 @@ Hosting and accounts (IDs are not secrets):
 - Instant JS fix to store apps (only for builds that include expo-updates): `eas update --channel production --message "..."`.
 - Push App Store text: `REVIEW_CODE=xxxx eas metadata:push`.
 
-## Open items (as of 23 Dec 2026)
+## Open items (as of 24 Dec 2026)
 Details and order in `docs/HANDOFF.md`.
 1. Watch the 1.0.2 reviews (Apple and Google, sent 24 Dec); answer reviewer messages; keep the demo accounts unchanged.
    The owner can delete TestFlight "Haazri Test" (a lost Codex experiment from code that was never pushed).
+   After BOTH approve: send PR #55 (dark mode, selfie waits for location, Android Turn on location popup) as an
+   instant update: `npx eas-cli update --channel production --message "Dark mode and location fixes"`.
 2. `/android` (backend/vercel.json) points at the 1.0.2 preview APK (build c9b4a443, from `2bda07e`).
    Firebase for Android push is set up (Expo env GOOGLE_SERVICES_JSON + FCM V1 key, Firebase project `tarahut-haazri`).
    Android auto-submit has no Play service account: upload the .aab in Play Console. The owner's new Mac has the repo
