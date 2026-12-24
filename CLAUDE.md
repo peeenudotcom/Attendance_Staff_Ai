@@ -1,10 +1,10 @@
 # TARAhut Haazri: handover for Claude
 
 Staff attendance app sold to companies (B2B). Owner: Parveen Sukhija. Legal entity **SUKHIJA TECHNO AID**, brand
-**TARAhut AI Builds** (tarahutaibuilds.com). Status on 23 Dec 2026: 1.0 (iOS 15, Android 7) is live; 1.0.1 (iOS build 19,
-Android version code 9, from main `ce6e7bf`) is in store review. Main is at version **1.0.2** (branches, managers with
-rights, QR kiosk, in-app sign-up, beige look, My details, announcements, branding, users' feedback batch), to be built
-only after 1.0.1 is approved: see `docs/RELEASE_1.0.2.md`. Current state and next steps: `docs/HANDOFF.md`. Pilot
+**TARAhut AI Builds** (tarahutaibuilds.com). Status on 24 Dec 2026: 1.0.1 (iOS build 19, Android
+version code 9) is live in both stores. **1.0.2** (branches, managers with rights, QR kiosk, in-app sign-up, beige look,
+My details, announcements, branding, users' feedback batch) was built from main `2bda07e` and sent for review on 24 Dec:
+iOS build 20, Android Play Store build (Production). Release steps: `docs/RELEASE_1.0.2.md`. Current state and next steps: `docs/HANDOFF.md`. Pilot
 companies: TARAhutAIBuilds (own staff) and My Visa Guide (admin Rohit Sethi).
 
 ## What is where
@@ -113,11 +113,12 @@ Hosting and accounts (IDs are not secrets):
 
 ## Open items (as of 23 Dec 2026)
 Details and order in `docs/HANDOFF.md`.
-1. Watch the 1.0.1 reviews; keep the demo accounts unchanged; after approval the owner deletes TestFlight "Haazri Test"
-   (a lost Codex experiment: builds 18-20 came from code that was never pushed; rebuild any of it as new work).
-2. Release 1.0.2 after 1.0.1 is approved (`docs/RELEASE_1.0.2.md`: Firebase first via `docs/ANDROID_PUSH.md`, store
-   data answers, screenshots, keywords). Android auto-submit has no Play service account: upload the .aab in Play
-   Console. Then update the `/android` redirect in backend/vercel.json to the new preview APK.
+1. Watch the 1.0.2 reviews (Apple and Google, sent 24 Dec); answer reviewer messages; keep the demo accounts unchanged.
+   The owner can delete TestFlight "Haazri Test" (a lost Codex experiment from code that was never pushed).
+2. Update the `/android` redirect in backend/vercel.json to the 1.0.2 preview APK (owner to send its download link).
+   Firebase for Android push is set up (Expo env GOOGLE_SERVICES_JSON + FCM V1 key, Firebase project `tarahut-haazri`).
+   Android auto-submit has no Play service account: upload the .aab in Play Console. The owner's new Mac has the repo
+   at ~/Documents/GitHub/Attendance_Staff_Ai; `eas` isn't on its PATH, so use `npx eas-cli …`.
 3. Optional: WhatsApp announcement template (`WHATSAPP_ANNOUNCE_TEMPLATE`) and daily summary template.
 4. Native-speaker check of the Punjabi and Hindi strings.
 5. Parked: SMS sign-in backup (MSG91/DLT; PR #40 unmerged, out of date), per-customer white-label apps, office Wi-Fi
