@@ -115,7 +115,9 @@ Hosting and accounts (IDs are not secrets):
 ## Open items (as of 24 Dec 2026)
 Details and order in `docs/HANDOFF.md`.
 1. Watch the Apple review of iOS 1.0.2 (build 21); answer reviewer messages; keep the demo accounts unchanged. When
-   approved, if it says "Pending Developer Release", the owner clicks Release This Version. No extra update needed.
+   approved, if it says "Pending Developer Release", the owner clicks Release This Version. Then run the instant update
+   once more so iPhones get PR #59 (time presets, leave buttons, Week/Month label, purple holidays), which came after
+   build 21: `npx eas-cli update --channel production --message "Time presets and fixes"` (already published for Android).
    The owner can delete TestFlight "Haazri Test" (a lost Codex experiment from code that was never pushed).
    Future JS-only fixes for 1.0.2: `npx eas-cli update --channel production --message "..."` (reaches both platforms).
 2. `/android` (backend/vercel.json) points at the 1.0.2 preview APK (build c9b4a443, from `2bda07e`).
