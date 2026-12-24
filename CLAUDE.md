@@ -1,10 +1,11 @@
 # TARAhut Haazri: handover for Claude
 
 Staff attendance app sold to companies (B2B). Owner: Parveen Sukhija. Legal entity **SUKHIJA TECHNO AID**, brand
-**TARAhut AI Builds** (tarahutaibuilds.com). Status on 24 Dec 2026: 1.0.1 (iOS build 19, Android
-version code 9) is live in both stores. **1.0.2** (branches, managers with rights, QR kiosk, in-app sign-up, beige look,
-My details, announcements, branding, users' feedback batch) was built from main `2bda07e` and sent for review on 24 Dec:
-iOS build 20, Android Play Store build (Production). Release steps: `docs/RELEASE_1.0.2.md`. Current state and next steps: `docs/HANDOFF.md`. Pilot
+**TARAhut AI Builds** (tarahutaibuilds.com). Store name (both stores, since 24 Dec 2026):
+**Haazri - Team Attendance** (home-screen name stays "Haazri"). Status on 24 Dec 2026: **Android 1.0.2** (version code 10,
+from `2bda07e`) is live, plus an instant update with dark mode and the location fixes (PR #55, update group
+f1e0f93f…). **iOS**: 1.0.1 (build 19) is live; 1.0.2 **build 21** (from main after PR #55, so it already has dark mode
+and the location fixes) is Waiting for Review. Build 20 was never submitted. Release steps: `docs/RELEASE_1.0.2.md`. Current state and next steps: `docs/HANDOFF.md`. Pilot
 companies: TARAhutAIBuilds (own staff) and My Visa Guide (admin Rohit Sethi).
 
 ## What is where
@@ -113,10 +114,10 @@ Hosting and accounts (IDs are not secrets):
 
 ## Open items (as of 24 Dec 2026)
 Details and order in `docs/HANDOFF.md`.
-1. Watch the 1.0.2 reviews (Apple and Google, sent 24 Dec); answer reviewer messages; keep the demo accounts unchanged.
+1. Watch the Apple review of iOS 1.0.2 (build 21); answer reviewer messages; keep the demo accounts unchanged. When
+   approved, if it says "Pending Developer Release", the owner clicks Release This Version. No extra update needed.
    The owner can delete TestFlight "Haazri Test" (a lost Codex experiment from code that was never pushed).
-   After BOTH approve: send PR #55 (dark mode, selfie waits for location, Android Turn on location popup) as an
-   instant update: `npx eas-cli update --channel production --message "Dark mode and location fixes"`.
+   Future JS-only fixes for 1.0.2: `npx eas-cli update --channel production --message "..."` (reaches both platforms).
 2. `/android` (backend/vercel.json) points at the 1.0.2 preview APK (build c9b4a443, from `2bda07e`).
    Firebase for Android push is set up (Expo env GOOGLE_SERVICES_JSON + FCM V1 key, Firebase project `tarahut-haazri`).
    Android auto-submit has no Play service account: upload the .aab in Play Console. The owner's new Mac has the repo
