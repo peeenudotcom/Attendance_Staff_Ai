@@ -30,6 +30,10 @@ Read `CLAUDE.md` first for the full picture. This file is the short "what's happ
   correction "Other" + dropdowns, announcements (app banner, push, email, optional WhatsApp, holiday, seen-by),
   in-person one-time sign-in codes, email optional when adding staff, privacy policy updated.
 - PR #52-#54: handover notes; `/android` points at the 1.0.2 preview APK.
+- PR #59 (after iOS build 21; published as an instant update on 24 Dec, reaches Android now and iPhones only after
+  1.0.2 is approved AND the update is run again): time picker with quick times instead of typing (`TimeField` in
+  `src/ui`), leave types as four buttons, Week/Month button shows the current view, holidays purple. The late rule after
+  a correction stays as it is (owner's choice).
 - PR #57: store name "Haazri - Team Attendance" in store.config.js and the listing docs.
 - PR #55 (after the first 1.0.2 builds; in iOS build 21, sent to Android as an instant update): dark mode (You → Appearance: Light / Dark / Auto, remembered;
   `applyTheme` + `BEIGE_DARK` in `src/ui/tokens.js`, `src/services/theme.js`, applied before screens load and the app
@@ -39,7 +43,8 @@ Read `CLAUDE.md` first for the full picture. This file is the short "what's happ
 - Migrations 001-021 are all applied in Supabase.
 
 ## Next, in order
-1. Watch the 1.0.2 reviews; answer reviewer messages.
+1. Watch the Apple review of iOS 1.0.2 (build 21); answer reviewer messages. When approved: Release This Version, then
+   rerun `npx eas-cli update --channel production --message "Time presets and fixes"` so iPhones get PR #59.
 1b. Done: PR #55 went out as an instant update (Android) and is built into iOS build 21. For the test APK, the owner can
    also run the same update with `--channel preview`.
 2. Done: `/android` points at the 1.0.2 preview APK (build c9b4a443). Update it again with each new preview build.
