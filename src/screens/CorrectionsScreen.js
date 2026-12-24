@@ -1,15 +1,15 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
-import { correctionsAPI } from '../services/api';
+import { companyAPI, correctionsAPI } from '../services/api';
 import { useRequestsCount } from '../navigation/AppNavigator';
-import { normalizeTime, TIME_KEYBOARD } from '../utils/time';
+import { normalizeTime } from '../utils/time';
 import { useLang, fmtDay, fmtDayYear, monthShort } from '../i18n';
 import '../i18n/strings/corrections';
 import '../i18n/strings/leave';
 import {
-  Screen, AppHeader, WeekStrip, Chip, Button, ListRow, Field, DateBox, SectionTitle, Subtle, Divider, Empty, Loading, Select,
+  Screen, AppHeader, WeekStrip, Chip, Button, ListRow, Field, DateBox, SectionTitle, Subtle, Divider, Empty, Loading, Select, TimeField,
   Icon, T, istToday, addDays, weekOf,
 } from '../ui';
 import { PeriodNav, STATUS_TONE } from './LeaveScreen';
@@ -37,6 +37,8 @@ export default function CorrectionsScreen({ navigation, route }) {
   const oldest = addDays(today, -MAX_DAYS_BACK);
 
   const [mine, setMine] = useState([]);
+  // Quick times in the time picker: their shift's start and end (or the company's late time and 18:00).
+  const [presets, setPresets] = useState(['09:30', '18:30']);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [kind, setKind] = useState(KINDS.some((x) => x.key === preset.kind) ? preset.kind : 'missed_check_out');
@@ -60,6 +62,13 @@ export default function CorrectionsScreen({ navigation, route }) {
     }
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  useEffect(() => {
+    companyAPI.get().then((c) => {
+      const hm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+      if (c?.myShift?.start) setPresets([c.myShift.start, c.myShift.end]);
+      else if (c?.lateAfterMinutes != null) setPresets([hm(c.lateAfterMinutes), '18:00']);
+    }).catch(() => {});
+  }, []);
 
   const pickDay = (d) => {
     if (d > today) { Alert.alert(t('corrections.noFuture')); return; }
@@ -100,8 +109,8 @@ export default function CorrectionsScreen({ navigation, route }) {
   }, [mine]);
 
   const timeField = (labelKey, value, set, need, placeholder) => (need ? (
-    <Field style={{ flex: 1 }} label={need === 'optional' ? t('corrections.optional', { label: t(labelKey) }) : t(labelKey)}
-      value={value} onChangeText={set} placeholder={placeholder} keyboardType={TIME_KEYBOARD} maxLength={5} />
+    <TimeField style={{ flex: 1 }} label={need === 'optional' ? t('corrections.optional', { label: t(labelKey) }) : t(labelKey)}
+      value={value} onChange={set} placeholder={placeholder} presets={presets} optional={need === 'optional'} />
   ) : null);
 
   return (

@@ -5,7 +5,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Screen, AppHeader, Segmented, ViewToggle, WeekStrip, MonthGrid, Avatar, Chip, Button, StatRow, ListRow, Field,
+  Screen, AppHeader, Segmented, ViewToggle, WeekStrip, MonthGrid, Avatar, Chip, Button, StatRow, ListRow, Field, TimeField,
   SectionTitle, Subtle, Divider, Empty, Loading, Card, Icon, T, STATUS_COLOR,
   istToday, addDays, weekOf, monthWeeks, shiftMonth,
   BranchPicker,
@@ -17,7 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRequestsCount } from '../navigation/AppNavigator';
 import { announcementsAPI, attendanceAPI, companyAPI, holidaysAPI, leaveAPI, reportsAPI } from '../services/api';
 import { scheduleReminders } from '../services/notifications';
-import { normalizeTime, TIME_KEYBOARD } from '../utils/time';
+import { normalizeTime } from '../utils/time';
 
 import { can } from '../utils/rights';
 // The Register tab. "My day": today's check-in card and my month (calendar, totals, a day's times, ask for a
@@ -56,7 +56,7 @@ function dayLabel(t, d) {
 }
 const CHIP = {
   present: ['green', 'check-circle'], late: ['amber', 'clock'], half: ['amber', 'clock'], absent: ['red', 'x-circle'],
-  leave: ['blue', 'sun'], holiday: ['blue', 'gift'], off: ['grey', 'moon'],
+  leave: ['blue', 'sun'], holiday: ['purple', 'gift'], off: ['grey', 'moon'],
 };
 
 export default function RegisterScreen({ navigation, route }) {
@@ -232,7 +232,7 @@ export default function RegisterScreen({ navigation, route }) {
     <AppHeader
       title={fmtMonth(t, shownMonth)}
       subtitle={isAdmin ? undefined : t('register.myAttendance')}
-      right={<ViewToggle label={t(view === 'month' ? 'common.weekView' : 'common.monthView')} onPress={toggleView} />}
+      right={<ViewToggle label={t(view === 'month' ? 'common.monthView' : 'common.weekView')} onPress={toggleView} />} // shows the view you're in; tap to switch
       avatarName={user?.name || ''}
       onAvatarPress={() => goTab('Profile')}
       onBack={asStack && navigation.canGoBack() ? () => navigation.goBack() : undefined}
@@ -388,7 +388,7 @@ function NoticeCard({ t, notice, navigation, onGotIt }) {
       </View>
       <Text style={st.noticeText}>{notice.message}</Text>
       <Subtle style={{ marginTop: 6 }}>{t('register.fromOn', { from: notice.from || '', date: fmtDay(t, String(notice.createdAt).slice(0, 10)) })}</Subtle>
-      {notice.holidayDate ? <Chip label={t('common.holiday') + ': ' + fmtDay(t, notice.holidayDate)} tone="blue" icon="sun" style={{ marginTop: 10, alignSelf: 'flex-start' }} /> : null}
+      {notice.holidayDate ? <Chip label={t('common.holiday') + ': ' + fmtDay(t, notice.holidayDate)} tone="purple" icon="sun" style={{ marginTop: 10, alignSelf: 'flex-start' }} /> : null}
       <View style={st.noticeActions}>
         <Button title={t('register.gotIt')} icon="check" small onPress={() => onGotIt(notice)} style={{ flex: 1 }} />
         <Button title={t('register.seeAll')} variant="outline" small onPress={() => navigation.navigate('Announcements')} style={{ flex: 1 }} />
@@ -533,7 +533,7 @@ function statusLine(t, p) {
     case 'pending': return [{ text: t('common.notYet'), color: T.textMuted, icon: 'user' }];
     case 'absent': return [{ text: t('common.absent'), color: T.red, icon: 'x-circle' }];
     case 'leave': return [{ text: t('common.onLeave'), color: T.blueInk, icon: 'sun' }];
-    case 'holiday': return [{ text: t('common.holiday'), color: T.blueInk, icon: 'gift' }];
+    case 'holiday': return [{ text: t('common.holiday'), color: T.purpleInk, icon: 'gift' }];
     case 'off': return [{ text: t('common.off'), color: T.textMuted, icon: 'moon' }];
     default: return [{ text: t(`common.${p.status}`), color: T.textMuted }];
   }
@@ -595,7 +595,7 @@ function TeamDay({ t, date, data, error, onRetry, reqCount, onRequests, onOpen, 
         </>
       )}
 
-      {!!data?.holiday && <Chip label={t('register.holidayName', { name: data.holiday })} tone="blue" icon="gift" style={{ marginTop: 14 }} />}
+      {!!data?.holiday && <Chip label={t('register.holidayName', { name: data.holiday })} tone="purple" icon="gift" style={{ marginTop: 14 }} />}
       {data && !people.length && <Empty>{data.managerOf !== undefined && !branch ? t('register.noBranchYet') : branch || data.managerOf ? t('staff.noOneInBranch') : s?.off ? t('register.weeklyOffAll') : t('register.noStaff')}</Empty>}
 
       {people.map((p, i) => {
@@ -781,8 +781,8 @@ function TimeForm({ t, visible, person, date, record, onClose, onSaved }) {
           <Text style={st.formName}>{person?.name}</Text>
           <Subtle style={{ marginTop: 4, marginBottom: 16 }}>{date ? fmtDay(t, date) : ''} · {t('register.formMeta')}</Subtle>
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Field style={{ flex: 1 }} label={t('register.checkInTime')} value={checkIn} onChangeText={setCheckIn} placeholder="09:30" keyboardType={TIME_KEYBOARD} maxLength={5} />
-            <Field style={{ flex: 1 }} label={t('register.checkOutTime')} value={checkOut} onChangeText={setCheckOut} placeholder="18:00" keyboardType={TIME_KEYBOARD} maxLength={5} />
+            <TimeField style={{ flex: 1 }} label={t('register.checkInTime')} value={checkIn} onChange={setCheckIn} placeholder="09:30" presets={['09:00', '09:30', '10:00']} />
+            <TimeField style={{ flex: 1 }} label={t('register.checkOutTime')} value={checkOut} onChange={setCheckOut} placeholder="18:00" presets={['17:30', '18:00', '18:30', '19:00']} optional />
           </View>
           <Field label={t('register.note')} value={note} onChangeText={setNote} placeholder={t('register.notePlaceholder')} maxLength={200} />
           <Button title={t(record ? 'common.save' : 'common.add')} onPress={save} busy={busy} />

@@ -196,7 +196,7 @@ export function MonthGrid({ weeks, selected, dots = {}, onPress }) {
 export function Chip({ label, tone = 'grey', icon, style }) {
   const tones = {
     grey: [T.surface, T.textMuted], yellow: [T.yellowSoft, T.text], green: [T.greenSoft, T.green],
-    amber: [T.amberSoft, T.amberInk], red: [T.redSoft, T.red], blue: [T.blueSoft, T.blueInk],
+    amber: [T.amberSoft, T.amberInk], red: [T.redSoft, T.red], blue: [T.blueSoft, T.blueInk], purple: [T.purpleSoft, T.purpleInk],
   };
   const [bg, fg] = tones[tone] || tones.grey;
   return (
@@ -336,6 +336,60 @@ export function Select({ label, options, value, onChange, placeholder, disabled,
   );
 }
 
+/**
+ * A time box ("HH:MM", 24-hour) that opens a picker instead of the keypad (many Android number keypads have no ":").
+ * The picker has quick buttons (`presets`, e.g. the person's shift start and end, plus Now), then hours and minutes
+ * in 5-minute steps: two taps for any time. `optional` adds a Clear button.
+ */
+export function TimeField({ label, value, onChange, presets = [], placeholder = '09:30', optional, style }) {
+  const { t } = useLang();
+  const insets = useSafeAreaInsets();
+  const [open, setOpen] = React.useState(false);
+  const [h, m] = /^\d{2}:\d{2}$/.test(value || '') ? value.split(':') : [null, null];
+  const pad = (n) => String(n).padStart(2, '0');
+  const now = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(Math.floor(d.getMinutes() / 5) * 5)}`; };
+  const quick = [...new Set([...presets.filter((p) => /^\d{2}:\d{2}$/.test(p || '')), 'now'])];
+  const chip = (key, text, on, onPress) => (
+    <TouchableOpacity key={key} onPress={onPress} activeOpacity={0.8} style={[s.timeChip, on && s.timeChipOn]}>
+      <Text style={[s.timeChipText, on && { color: T.onYellow, fontWeight: '700' }]}>{text}</Text>
+    </TouchableOpacity>
+  );
+  return (
+    <View style={[{ marginBottom: 16 }, style]}>
+      {label ? <Text style={s.fieldLabel}>{label}</Text> : null}
+      <TouchableOpacity activeOpacity={0.8} onPress={() => setOpen(true)} style={s.select} accessibilityRole="button" accessibilityLabel={label}>
+        <Feather name="clock" size={18} color={T.textMuted} />
+        <Text style={[s.selectText, !value && { color: T.textFaint }]}>{value || placeholder}</Text>
+      </TouchableOpacity>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={s.selectScrim} onPress={() => setOpen(false)}>
+          <Pressable style={[s.selectSheet, { paddingBottom: 12 + insets.bottom }]}>
+            <Text style={s.selectTitle}>{label || t('common.pickTime')}{value ? `: ${value}` : ''}</Text>
+            <Text style={s.timeHead}>{t('common.quickTimes')}</Text>
+            <View style={s.timeWrap}>
+              {quick.map((p) => (p === 'now'
+                ? chip('now', t('common.now'), false, () => { onChange(now()); setOpen(false); })
+                : chip(p, p, p === value, () => { onChange(p); setOpen(false); })))}
+            </View>
+            <Text style={s.timeHead}>{t('common.hour')}</Text>
+            <View style={s.timeWrap}>
+              {Array.from({ length: 24 }, (_, i) => (i + 6) % 24).map((hr) => chip(`h${hr}`, pad(hr), pad(hr) === h, () => onChange(`${pad(hr)}:${m || '00'}`)))}
+            </View>
+            <Text style={s.timeHead}>{t('common.minute')}</Text>
+            <View style={s.timeWrap}>
+              {Array.from({ length: 12 }, (_, i) => i * 5).map((mi) => chip(`m${mi}`, pad(mi), pad(mi) === m, () => onChange(`${h || '09'}:${pad(mi)}`)))}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+              {optional && value ? <Button title={t('common.clear')} variant="outline" style={{ flex: 1 }} onPress={() => { onChange(''); setOpen(false); }} /> : null}
+              <Button title={t('common.done')} style={{ flex: 1 }} onPress={() => setOpen(false)} />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
 /** Options shown as boxes in a row (leave type: Casual | Sick | Paid | Unpaid); the chosen one is yellow. */
 export function ChoiceRow({ options, value, onChange }) {
   return (
@@ -463,6 +517,11 @@ const s = StyleSheet.create({
   selectRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 15, paddingHorizontal: 12, borderRadius: T.radius },
   selectRowOn: { backgroundColor: T.yellowSoft },
   selectHint: { fontSize: 13, color: T.textMuted, marginTop: 2 },
+  timeHead: { fontSize: 13, fontWeight: '700', color: T.textMuted, marginTop: 10, marginBottom: 6, paddingHorizontal: 4 },
+  timeWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  timeChip: { minWidth: 52, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: T.line, backgroundColor: T.surface, alignItems: 'center' },
+  timeChipOn: { backgroundColor: T.yellow, borderColor: T.yellow },
+  timeChipText: { fontSize: 15, color: T.text, fontWeight: '500' },
   choice: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: T.radius, borderWidth: 1, borderColor: T.line, backgroundColor: T.surface },
   choiceOn: { backgroundColor: T.yellow, borderColor: T.yellow },
   choiceText: { fontSize: 15, color: T.textMuted, fontWeight: '500' },

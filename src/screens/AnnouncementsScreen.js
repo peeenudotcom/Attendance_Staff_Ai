@@ -162,7 +162,7 @@ export default function AnnouncementsScreen({ navigation }) {
         <Card key={a.id} tone={a.read ? undefined : 'yellow'} style={{ marginBottom: 12 }}>
           <Text style={st.message}>{a.message}</Text>
           <Subtle style={{ marginTop: 8 }}>{when(a)}</Subtle>
-          {a.holidayDate ? <Chip label={t('announcements.holiday', { date: fmtDay(t, a.holidayDate) })} tone="blue" icon="sun" style={st.chip} /> : null}
+          {a.holidayDate ? <Chip label={t('announcements.holiday', { date: fmtDay(t, a.holidayDate) })} tone="purple" icon="gift" style={st.chip} /> : null}
           {a.read
             ? <View style={st.seenRow}><Icon name="check" size={16} color={T.green} /><Text style={st.seenText}>{t('announcements.seen')}</Text></View>
             : <Button title={t('announcements.gotIt')} icon="check" small onPress={() => gotIt(a)} style={{ marginTop: 12, alignSelf: 'flex-start' }} />}
@@ -178,7 +178,7 @@ export default function AnnouncementsScreen({ navigation }) {
               <Text style={[st.message, { marginTop: 6 }]}>{a.message}</Text>
               <Subtle style={{ marginTop: 8 }}>{when(a)}</Subtle>
               <View style={st.chips}>
-                {a.holidayDate ? <Chip label={t('announcements.holiday', { date: fmtDay(t, a.holidayDate) })} tone="blue" icon="sun" /> : null}
+                {a.holidayDate ? <Chip label={t('announcements.holiday', { date: fmtDay(t, a.holidayDate) })} tone="purple" icon="gift" /> : null}
                 {a.whatsapp ? <Chip label="WhatsApp" tone="green" icon="message-circle" /> : null}
               </View>
               <Text style={[st.seenBy, a.total && a.seen === a.total && { color: T.green }]}>{t('announcements.seenBy', { seen: a.seen, total: a.total })}</Text>
