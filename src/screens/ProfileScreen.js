@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Constants from 'expo-constants';
 import { remindersOn, setRemindersOn, registerForPush } from '../services/notifications';
 import { authAPI, companyAPI, meAPI } from '../services/api';
+import { setThemeChoice, themeChoice } from '../services/theme';
 import { useAuth } from '../context/AuthContext';
 import { useLang, LANGS, fmtDayYear } from '../i18n';
 import '../i18n/strings/profile';
@@ -21,6 +22,7 @@ const MenuIcon = ({ name }) => (
 
 // The "You" tab: who you are, the app language, shortcuts, reminders, sign out and account deletion.
 export default function ProfileScreen({ navigation }) {
+  const [theme, setTheme] = useState(themeChoice()); // Light / Dark / Same as phone (You → Appearance)
   const { user, logout } = useAuth();
   const { t, lang, setLang } = useLang();
   const isAdmin = ['admin', 'manager'].includes(user?.role); // admin or branch manager
@@ -95,6 +97,15 @@ export default function ProfileScreen({ navigation }) {
       <SectionTitle style={{ marginBottom: 12 }}>{t('common.language')}</SectionTitle>
       <ChoiceRow options={LANGS.map((l) => ({ value: l.code, label: l.label }))} value={lang} onChange={setLang} />
       <Subtle style={{ marginTop: 8 }}>{t('profile.languageNote')}</Subtle>
+
+      <Divider style={{ marginVertical: 18 }} />
+      <SectionTitle style={{ marginBottom: 12 }}>{t('profile.appearance')}</SectionTitle>
+      <ChoiceRow
+        options={[{ value: 'light', label: t('profile.themeLight') }, { value: 'dark', label: t('profile.themeDark') }, { value: 'system', label: t('profile.themeSystem') }]}
+        value={theme}
+        onChange={(v) => { if (v === theme) return; setTheme(v); setThemeChoice(v); }}
+      />
+      <Subtle style={{ marginTop: 8 }}>{t('profile.themeNote')}</Subtle>
 
       <Divider style={{ marginVertical: 18 }} />
       {menu.map((m) => (

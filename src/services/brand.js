@@ -21,7 +21,8 @@ export async function loadSavedBrand() {
   } catch { applied = null; return null; }
 }
 
-async function restart() {
+/** Restarts the app (used when the brand or dark mode changes: colours are set before screens load). */
+export async function restartApp() {
   if (Platform.OS === 'web') { window.location.reload(); return; }
   try {
     const Updates = require('expo-updates');
@@ -46,7 +47,7 @@ export async function syncBrand(brand) {
     if (Platform.OS === 'web') localStorage.setItem(RESTART_KEY, mark); else await require('expo-secure-store').setItemAsync(RESTART_KEY, mark);
   } catch { return; }
   applied = next;
-  restart();
+  restartApp();
 }
 
 /** On sign-out: forget the brand (the next person may be from another company); it takes effect next start. */
