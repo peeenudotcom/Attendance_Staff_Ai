@@ -95,7 +95,7 @@ async function api(path, { method = 'GET', body } = {}) {
     signOut('Your session has ended. Please sign in again.');
     throw new Error('Signed out');
   }
-  if (!res.ok) throw new Error(data.message || 'Something went wrong. Please try again.');
+  if (!res.ok) { const err = new Error(data.message || 'Something went wrong. Please try again.'); err.code = data.code; throw err; }
   return data;
 }
 
@@ -903,6 +903,15 @@ function viewSettings(root) {
   root.replaceChildren(h('div', { class: 'view-head' }, h('h2', {}, 'Settings')), h('div', { class: 'settings' }, form, brandingCard(), holidaysCard(), officeCard(), branchesCard(), shiftsCard()));
 }
 
+// Location lock pins: the server refuses one far from where staff check in (code 'far_pin'); ask before saving anyway.
+async function savePin(send) {
+  try { return await send(false); } catch (err) {
+    if (err.code !== 'far_pin') throw err;
+    if (!confirm(`${err.message}\n\nSave this location anyway?`)) { const stop = new Error('Not saved. Check the location and try again.'); stop.code = 'cancelled'; throw stop; }
+    return send(true);
+  }
+}
+
 function officeCard(note = '') {
   const o = state.company.office;
   const msg = h('p', { class: note ? 'msg ok' : 'msg' }, note);
@@ -916,6 +925,15 @@ function officeCard(note = '') {
       ? h('span', {}, h('span', { class: 'pill present' }, 'On'), ` Staff must be within ${fmtDistance(c.radiusM)} of `,
         h('a', { href: mapUrl(c.lat, c.lng), target: '_blank', rel: 'noopener' }, 'this spot'), ' to check in.')
       : h('span', {}, h('span', { class: 'pill inactive' }, 'Off'), ' Staff can check in from anywhere.'));
+    if (c) api('/company?officeCheck=1').then((res) => {
+      const k = res.officeCheck;
+      if (!k) return; // fewer than 3 recent check-ins: nothing to compare with yet
+      const near = k.near ? ` (near ${k.near})` : '';
+      status.append(k.far
+        ? h('span', { class: 'pin-warn' }, h('b', {}, 'This spot looks wrong. '),
+          `It is ${fmtDistance(k.distanceM)} from where your staff check in${near}, so they can't check in. Paste the right location below and click Save, or tap "Use where I checked in today" when you are at the office.`)
+        : h('span', { class: 'muted pin-ok' }, ` Your staff's recent check-ins are about ${fmtDistance(k.distanceM)} from this spot${near}.`));
+    }).catch(() => {});
   };
   showStatus();
   const setWhere = (lat, lng, note) => { where.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`; msg.className = 'msg ok'; msg.textContent = note; };
@@ -942,7 +960,7 @@ function officeCard(note = '') {
   const save = async (office) => {
     msg.className = 'msg'; msg.textContent = '';
     try {
-      state.company = await api('/company', { method: 'PATCH', body: { office } });
+      state.company = await savePin((confirmFar) => api('/company', { method: 'PATCH', body: { office, ...(confirmFar ? { confirmFar } : {}) } }));
       card.replaceWith(officeCard(office ? 'Location lock is on.' : 'Location lock is off.'));
     } catch (err) { msg.textContent = err.message; }
   };
@@ -1127,7 +1145,7 @@ function branchForm(b, onDone) {
     const btn = e.submitter; btn.disabled = true;
     const v = Object.fromEntries(new FormData(form));
     try {
-      await api(b ? `/branches/${b.id}` : '/branches', { method: b ? 'PATCH' : 'POST', body: { name: v.name, address: v.address, office } });
+      await savePin((confirmFar) => api(b ? `/branches/${b.id}` : '/branches', { method: b ? 'PATCH' : 'POST', body: { name: v.name, address: v.address, office, ...(confirmFar ? { confirmFar } : {}) } }));
       closeModal(); toast(b ? 'Branch saved' : 'Branch added'); onDone();
     } catch (err) { msg.textContent = err.message; btn.disabled = false; }
   });
