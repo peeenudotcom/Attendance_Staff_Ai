@@ -8,6 +8,12 @@ import { distanceM, fmtDistance, outsideOffice } from '../utils/geo';
 import { Screen, AppHeader, Button, Card, Icon, Loading, Subtle, T, istToday } from '../ui';
 import { useLang, fmtDayLong } from '../i18n';
 import '../i18n/strings/mark';
+import '../i18n/strings/sky';
+import '../i18n/strings/register';
+import { useAuth } from '../context/AuthContext';
+import { Moment } from '../ui/moments';
+import { workWindow } from '../ui/sky';
+import { useMotion } from '../services/motion';
 
 const { width } = Dimensions.get('window');
 // The camera fills at most ~36% of the screen height, so the selfie button always shows below it.
@@ -43,6 +49,8 @@ function FaceGuide({ hint }) {
 export default function MarkAttendanceScreen({ route, navigation }) {
   const { t } = useLang();
   const { type } = route.params;
+  const { user } = useAuth();
+  const motion = useMotion(); // the check-in / check-out moment (living sky), unless switched off
   const isIn = type === 'check-in';
   const cameraRef = useRef(null);
   const [permission, requestPermission] = useCameraPermissions();
@@ -146,8 +154,8 @@ export default function MarkAttendanceScreen({ route, navigation }) {
       ...(isIn && qr ? { qr } : {}),
     };
     try {
-      isIn ? await attendanceAPI.checkIn(data) : await attendanceAPI.checkOut(data);
-      setResult({ ok: true, time: hhmm(new Date()) });
+      const res = isIn ? await attendanceAPI.checkIn(data) : await attendanceAPI.checkOut(data);
+      setResult({ ok: true, time: hhmm(new Date()), late: res?.attendance?.status === 'late', worked: res?.attendance?.workedMinutes ?? null });
     } catch (e) {
       // fetch fails with a TypeError when there is no connection; a captive Wi-Fi page returns HTML, not our JSON.
       const network = e instanceof TypeError || /network|non-JSON|timed? ?out|failed to fetch/i.test(e.message || '');
@@ -295,7 +303,29 @@ export default function MarkAttendanceScreen({ route, navigation }) {
               <Text style={s.bigTime}>{result.time}</Text>
               <Text style={s.cardText}>{t(isIn ? 'mark.okIn' : 'mark.okOut', { time: result.time })}</Text>
               <Button title={t('common.done')} variant="success" onPress={() => navigation.goBack()} style={{ marginTop: 16 }} />
+              {motion !== 'off' ? (() => {
+                const name = String(user?.name || '').trim().split(/\s+/)[0];
+                const win = workWindow(company);
+                const end = `${Math.floor((win.end % 1440) / 60)}:${String(win.end % 60).padStart(2, '0')}`;
+                const kind = isIn ? (result.late ? 'late' : 'in') : 'out';
+                return (
+                  <Moment
+                    visible
+                    kind={kind}
+                    level={motion}
+                    win={win}
+                    title={t(`sky.${kind}Title`)}
+                    lead={kind === 'late' ? t('sky.lateLead') : kind === 'in' ? t('sky.inLead', { name }) : t(win.night ? 'sky.outLeadNight' : new Date(Date.now() + 330 * 60_000).getUTCHours() >= 16 ? 'sky.outLead' : 'sky.greetDone', { name })}
+                    value={isIn ? result.time : null}
+                    countMinutes={!isIn && result.worked != null ? result.worked : null}
+                    meta={isIn ? [address, t('sky.endsAt', { time: end })].filter(Boolean).join(' · ') : t('register.checkedOutAt', { time: result.time })}
+                    doneLabel={t('common.done')}
+                    onDone={() => navigation.goBack()}
+                  />
+                );
+              })() : null}
             </Card>
+
           ) : (
             <Card tone="red">
               <Text style={[s.cardTitle, { color: T.red }]}>{t('mark.failTitle')}</Text>

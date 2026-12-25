@@ -6,6 +6,7 @@ import { shiftView } from '../lib/shifts.js';
 import { kioskView } from '../lib/kiosk.js';
 import { brandColor, brandView } from '../lib/branding.js';
 import { announceEnabled } from '../lib/whatsapp.js';
+import { SKY_MODES, skyMode, skyView } from '../lib/sky.js';
 
 const view = (o) => ({
   id: o.id, name: o.name, logoUrl: o.logo_url, lateAfterMinutes: o.late_after_minutes, weeklyOff: o.weekly_off, office: officeOf(o),
@@ -20,6 +21,9 @@ const view = (o) => ({
   brandColor: o.brand_color ?? null,
   brand: brandView(o), // what staff see: { color, onColor, logoUrl, name }, or null for Haazri's own look
   whatsappAnnounce: announceEnabled(), // announcements can also go on WhatsApp
+  skyMode: skyMode(o), // Living sky chosen in Settings → Look & feel: off / simple / live
+  skyLiveAllowed: !!o.sky_live_allowed, // the platform admin switched the Live 3D add-on on
+  sky: skyView(o), // what the app shows
 });
 
 export default route({
@@ -40,7 +44,7 @@ export default route({
   //   halfDayMinutes? (fewer worked minutes = half day, 60-720, or null for no half days),
   //   overtimeRate? (1-3 × the hourly rate, or null for no overtime pay), overtimeAfterMinutes? (normal day for people
   //   without a shift, 240-960, or null for 8 hours), paidLeavePerYear? (0-60, or null for no limit),
-  //   dailySummary? (WhatsApp summary to admins each morning), faceMatch? (compare check-in selfies with a saved photo) } (company admin) -> their own company's settings
+  //   dailySummary? (WhatsApp summary to admins each morning), skyMode? ('off' | 'simple' | 'live': Living sky in the app), faceMatch? (compare check-in selfies with a saved photo) } (company admin) -> their own company's settings
   async PATCH(req, { staff }) {
     if (staff.role !== 'admin') throw new HttpError(403, 'Only admins can do this');
     const b = body(req);
@@ -88,6 +92,11 @@ export default route({
       const n = b.paidLeavePerYear === null || b.paidLeavePerYear === '' ? null : Number(b.paidLeavePerYear);
       if (n !== null && (!Number.isInteger(n) || n < 0 || n > 60)) throw new HttpError(400, 'Paid leave must be between 0 and 60 days a year');
       patch.paid_leave_per_year = n;
+    }
+    if (b.skyMode !== undefined) {
+      if (!SKY_MODES.includes(b.skyMode)) throw new HttpError(400, 'Choose Off, Living sky or Live 3D');
+      if (b.skyMode === 'live' && !staff.org.sky_live_allowed) throw new HttpError(403, 'Live 3D is an add-on. Ask TARAhut support to switch it on.');
+      patch.sky_mode = b.skyMode;
     }
     if (b.dailySummary !== undefined) patch.daily_summary = !!b.dailySummary;
     if (b.faceMatch !== undefined) patch.face_match = !!b.faceMatch;
