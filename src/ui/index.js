@@ -1,9 +1,10 @@
 // Haazri UI kit: the building blocks every screen uses, matching the design (navy header, white sheet, yellow
 // highlight). Screens should use these rather than their own colours so the app stays consistent.
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, RefreshControl, TextInput, ActivityIndicator, StatusBar,
   KeyboardAvoidingView, Platform, Image, Modal, Pressable,
+  Animated,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -212,6 +213,9 @@ export function Chip({ label, tone = 'grey', icon, style }) {
  * 'success' (green). `small` for header pills.
  */
 export function Button({ title, onPress, variant = 'primary', icon, busy, disabled, small, style }) {
+  // Pressing gives a small, quick "push" (scale 0.97) and a soft spring back, so the tap feels answered.
+  const scale = useRef(new Animated.Value(1)).current;
+  const press = (to) => Animated.spring(scale, { toValue: to, speed: to < 1 ? 50 : 18, bounciness: to < 1 ? 0 : 8, useNativeDriver: true }).start();
   const v = {
     primary: { bg: T.navy, fg: T.onPrimary, border: T.navy },
     accent: { bg: T.yellow, fg: T.onYellow, border: T.yellow },
@@ -220,8 +224,10 @@ export function Button({ title, onPress, variant = 'primary', icon, busy, disabl
     success: { bg: T.green, fg: '#fff', border: T.green },
   }[variant];
   return (
-    <TouchableOpacity onPress={onPress} disabled={disabled || busy} activeOpacity={0.85}
-      style={[s.btn, small && s.btnSmall, { backgroundColor: v.bg, borderColor: v.border, opacity: disabled ? 0.5 : 1 }, style]}>
+    // The wrapper takes the caller's layout style (flex, margins) and the press scale; the button fills it.
+    <Animated.View style={[style, { transform: [{ scale }] }]}>
+    <TouchableOpacity onPress={onPress} disabled={disabled || busy} activeOpacity={0.85} onPressIn={() => press(0.97)} onPressOut={() => press(1)}
+      style={[s.btn, small && s.btnSmall, { backgroundColor: v.bg, borderColor: v.border, opacity: disabled ? 0.5 : 1 }]}>
       {busy ? <ActivityIndicator color={v.fg} /> : (
         <>
           {icon ? <Icon name={icon} size={small ? 17 : 19} color={v.fg} style={{ marginRight: 7 }} /> : null}
@@ -229,6 +235,7 @@ export function Button({ title, onPress, variant = 'primary', icon, busy, disabl
         </>
       )}
     </TouchableOpacity>
+    </Animated.View>
   );
 }
 

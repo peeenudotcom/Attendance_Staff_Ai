@@ -1677,21 +1677,6 @@ test('feedback batch: no attendance, in-person code, my details, phone change, O
   r = await call('company', { token: s1 });
   assert.deepEqual(r.json.brand, { color: '#1E5EFF', onColor: '#FFFFFF', logoUrl: r.json.brand.logoUrl, name: 'Feedback Co' });
   assert.equal((await call('auth/profile', { token: s1 })).json.company.brand.color, '#1E5EFF');
-
-  // 7. Living sky: 'simple' by default, admins choose off/simple; 'live' only once the platform admin allows it
-  r = await call('company', { token: s1 });
-  assert.equal(r.json.skyMode, 'simple'); assert.equal(r.json.sky, 'simple'); assert.equal(r.json.skyLiveAllowed, false);
-  assert.equal((await call('company', { method: 'PATCH', token: s1, body: { skyMode: 'off' } })).status, 403); // staff can't
-  assert.equal((await call('company', { method: 'PATCH', token: owner, body: { skyMode: 'wild' } })).status, 400);
-  assert.equal((await call('company', { method: 'PATCH', token: owner, body: { skyMode: 'live' } })).status, 403);
-  assert.equal((await call('company', { method: 'PATCH', token: owner, body: { skyMode: 'off' } })).json.sky, 'off');
-  assert.equal((await call('companies/[id]', { method: 'PATCH', token: platform, query: { id: 'fb' }, body: { skyLiveAllowed: true } })).status, 200);
-  r = await call('company', { method: 'PATCH', token: owner, body: { skyMode: 'live' } });
-  assert.equal(r.json.sky, 'live'); assert.equal(r.json.skyLiveAllowed, true);
-  assert.equal((await call('companies/index', { token: platform })).json.companies.find((c) => c.id === 'fb').skyLiveAllowed, true);
-  await call('companies/[id]', { method: 'PATCH', token: platform, query: { id: 'fb' }, body: { skyLiveAllowed: false } });
-  r = await call('company', { token: s1 });
-  assert.equal(r.json.skyMode, 'simple'); assert.equal(r.json.sky, 'simple'); // switching the add-on off falls back
   const { textOn } = await import(`${B}/lib/branding.js`);
   assert.equal(textOn('#FFE066'), '#1F1B16'); // dark text on light yellow
   delete process.env.WHATSAPP_TOKEN; delete process.env.WHATSAPP_PHONE_ID; delete process.env.WHATSAPP_TEMPLATE;

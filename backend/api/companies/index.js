@@ -18,8 +18,6 @@ export default route({
         lateAfterMinutes: o.late_after_minutes,
         active: o.active,
         brandingEnabled: !!o.branding_enabled,
-        skyLiveAllowed: !!o.sky_live_allowed,
-        skyMode: o.sky_mode || 'simple',
         staffCount: o.staff?.[0]?.count ?? 0,
         createdAt: o.created_at,
       })),

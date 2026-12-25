@@ -137,7 +137,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .check { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 6px; cursor: pointer; }
 .check input { margin-top: 3px; accent-color: var(--maroon); }
 .check small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
-.check.disabled { opacity: .55; cursor: not-allowed; }
 .hint .pill { margin-right: 4px; }
 
 .cell.leave { background: #E6EEF7; color: #2F5A8A; font-size: 9px; }

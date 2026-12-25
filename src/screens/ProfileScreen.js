@@ -5,8 +5,6 @@ import Constants from 'expo-constants';
 import { remindersOn, setRemindersOn, registerForPush } from '../services/notifications';
 import { authAPI, companyAPI, meAPI } from '../services/api';
 import { setThemeChoice, themeChoice } from '../services/theme';
-import { companySky, motionChoice, setMotionChoice } from '../services/motion';
-import '../i18n/strings/sky';
 import { useAuth } from '../context/AuthContext';
 import { useLang, LANGS, fmtDayYear } from '../i18n';
 import '../i18n/strings/profile';
@@ -25,7 +23,6 @@ const MenuIcon = ({ name }) => (
 // The "You" tab: who you are, the app language, shortcuts, reminders, sign out and account deletion.
 export default function ProfileScreen({ navigation }) {
   const [theme, setTheme] = useState(themeChoice()); // Light / Dark / Same as phone (You → Appearance)
-  const [motion, setMotion] = useState(motionChoice()); // Animations: Full / Simple / Off (living sky)
   const { user, logout } = useAuth();
   const { t, lang, setLang } = useLang();
   const isAdmin = ['admin', 'manager'].includes(user?.role); // admin or branch manager
@@ -109,13 +106,6 @@ export default function ProfileScreen({ navigation }) {
         onChange={(v) => { if (v === theme) return; setTheme(v); setThemeChoice(v); }}
       />
       <Subtle style={{ marginTop: 8 }}>{t('profile.themeNote')}</Subtle>
-      <Text style={st.subLabel}>{t('sky.motion')}</Text>
-      <ChoiceRow
-        options={[{ value: 'full', label: t('sky.motionFull') }, { value: 'simple', label: t('sky.motionSimple') }, { value: 'off', label: t('sky.motionOff') }]}
-        value={motion}
-        onChange={(v) => { setMotion(v); setMotionChoice(v); }}
-      />
-      <Subtle style={{ marginTop: 8 }}>{companySky() === 'off' ? t('sky.motionCompanyOff') : t('sky.motionNote')}</Subtle>
 
       <Divider style={{ marginVertical: 18 }} />
       {menu.map((m) => (
@@ -161,7 +151,6 @@ export default function ProfileScreen({ navigation }) {
 }
 
 const st = StyleSheet.create({
-  subLabel: { fontSize: 14, fontWeight: '700', color: T.textMuted, marginTop: 18, marginBottom: 10 },
   menuIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: T.surface, alignItems: 'center', justifyContent: 'center' },
   switchRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 16, gap: 16 },
   switchLabel: { fontSize: 16, fontWeight: '700', color: T.navyDeep },

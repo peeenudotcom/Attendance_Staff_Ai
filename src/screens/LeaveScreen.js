@@ -5,9 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { leaveAPI } from '../services/api';
 import { useLang, fmtDay, fmtMonth, monthLong, monthShort } from '../i18n';
 import '../i18n/strings/leave';
-import '../i18n/strings/sky';
+import '../i18n/strings/moments';
 import { Moment } from '../ui/moments';
-import { motionLevel, useMotion } from '../services/motion';
 
 // Approved leave already celebrated on this phone (ids), so the petals show once per request.
 const CELEBRATED = 'haazri_celebrated';
@@ -91,7 +90,7 @@ export function useLeaveForm() {
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState('week');
   const [anchor, setAnchor] = useState(tomorrow); // a date in the week or month shown
-  const [moment, setMoment] = useState(null); // living sky moment: { kind: 'sent' | 'approved', request }
+  const [moment, setMoment] = useState(null); // { kind: 'sent' | 'approved', request }: the card that slides up
 
   const load = useCallback(async () => {
     try {
@@ -99,7 +98,7 @@ export function useLeaveForm() {
       setMine(own.requests || []);
       setBalance(own.balance ?? null);
       // Leave approved in the last 3 days that this phone hasn't celebrated yet: marigold petals, once.
-      if (user?.role !== 'admin' && motionLevel() !== 'off') {
+      if (user?.role !== 'admin') {
         const seen = await celebrated.get();
         const fresh = (own.requests || []).find((r) => r.status === 'approved' && r.decidedAt && Date.now() - Date.parse(r.decidedAt) < 3 * 86_400_000 && !seen.includes(r.id));
         if (fresh) { celebrated.add(fresh.id); setMoment({ kind: 'approved', request: fresh }); }
@@ -143,8 +142,7 @@ export function useLeaveForm() {
       await leaveAPI.ask({ from, to, type, reason: reason.trim() });
       setReason('');
       setPicking('start');
-      if (motionLevel() !== 'off') setMoment({ kind: 'sent', request: { from, to, type } });
-      else Alert.alert(t('leave.sentTitle'), isAdmin ? t('leave.sentAdmin') : t('leave.sentStaff'));
+      setMoment({ kind: 'sent', request: { from, to, type } }); // the paper plane card (was a plain alert)
       load();
     } catch (e) {
       Alert.alert(t('leave.couldNotAsk'), e.message);
@@ -209,19 +207,17 @@ export function MyLeave({ navigation, form }) {
   const n = datesBetween(from, to).length;
   const canCancel = (r) => r.status === 'pending' || (r.status === 'approved' && r.from > istToday());
   const { user } = useAuth();
-  const motion = useMotion();
   const m = form.moment;
   const name = String(user?.name || '').trim().split(/\s+/)[0];
 
   return (
     <View>
-      {m && motion !== 'off' ? (
+      {m ? (
         <Moment
           visible
           kind={m.kind}
-          level={motion}
-          title={m.kind === 'approved' ? t('sky.approvedTitle') : t(form.isAdmin ? 'sky.sentAdminTitle' : 'sky.sentTitle')}
-          lead={m.kind === 'approved' ? t('sky.approvedLead', { name }) : form.isAdmin ? t('leave.sentAdmin') : t('sky.sentLead')}
+          title={m.kind === 'approved' ? t('moment.approvedTitle') : t(form.isAdmin ? 'moment.sentAdminTitle' : 'moment.sentTitle')}
+          lead={m.kind === 'approved' ? t('moment.approvedLead', { name }) : form.isAdmin ? t('leave.sentAdmin') : t('moment.sentLead')}
           value={leaveDates(t, m.request)}
           meta={leaveTypeLong(t, m.request.type)}
           doneLabel={t('common.done')}

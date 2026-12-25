@@ -900,7 +900,7 @@ function viewSettings(root) {
       msg.className = 'msg ok'; msg.textContent = 'Saved.';
     } catch (err) { msg.textContent = err.message; } finally { btn.disabled = false; }
   });
-  root.replaceChildren(h('div', { class: 'view-head' }, h('h2', {}, 'Settings')), h('div', { class: 'settings' }, form, lookCard(), brandingCard(), holidaysCard(), officeCard(), branchesCard(), shiftsCard()));
+  root.replaceChildren(h('div', { class: 'view-head' }, h('h2', {}, 'Settings')), h('div', { class: 'settings' }, form, brandingCard(), holidaysCard(), officeCard(), branchesCard(), shiftsCard()));
 }
 
 function officeCard(note = '') {
@@ -1255,10 +1255,6 @@ async function viewClients(root) {
       h('button', { class: 'btn ghost small', title: 'Company logo and colour (their Settings → Branding)', onclick: async () => {
         try { await api(`/companies/${c.id}`, { method: 'PATCH', body: { brandingEnabled: !c.brandingEnabled } }); toast(`Branding ${c.brandingEnabled ? 'off' : 'on'} for ${c.name}`); viewClients(root); } catch (err) { toast(err.message); }
       } }, c.brandingEnabled ? 'Branding: on' : 'Branding: off'),
-      // Live 3D sky add-on: when on, their admins can choose it in Settings → Look & feel.
-      h('button', { class: 'btn ghost small', title: 'Live 3D sky add-on (their Settings → Look & feel)', onclick: async () => {
-        try { await api(`/companies/${c.id}`, { method: 'PATCH', body: { skyLiveAllowed: !c.skyLiveAllowed } }); toast(`Live 3D ${c.skyLiveAllowed ? 'off' : 'on'} for ${c.name}`); viewClients(root); } catch (err) { toast(err.message); }
-      } }, c.skyLiveAllowed ? 'Live 3D: on' : 'Live 3D: off'),
       c.id === state.company.id ? h('span', { class: 'muted' }, 'Your company')
         : h('button', { class: 'btn ghost small', onclick: () => pauseCompany(c, () => viewClients(root)) }, c.active ? 'Pause' : 'Resume'))),
   ));
@@ -1362,32 +1358,6 @@ function applyBrand(brand) {
   else { for (const v of ['--maroon', '--maroon-dark', '--on-accent', '--ink-accent']) root.removeProperty(v); }
   const logo = document.querySelector('header img, .top img');
   if (logo) logo.src = brand?.logoUrl || '/logo.svg';
-}
-
-// Living sky in the app (Settings → Look & feel): Off, Living sky (default) or Live 3D (an add-on, next app version).
-function lookCard() {
-  const c = state.company;
-  const msg = h('p', { class: 'msg' });
-  const opt = (value, title, text, disabled) => h('label', { class: 'check' + (disabled ? ' disabled' : '') },
-    h('input', { type: 'radio', name: 'sky', value, checked: (c.skyMode || 'simple') === value, disabled }),
-    h('span', {}, h('b', {}, title), h('small', {}, text)));
-  const form = h('form', { class: 'card form-card' },
-    h('h3', {}, 'Look & feel'),
-    h('p', { class: 'hint' }, 'The top of Home in the app. Each person can still turn animations down or off on their own phone (You → Appearance → Animations).'),
-    opt('off', 'Off', 'Plain Home screen, no animations.'),
-    opt('simple', 'Living sky', 'A sky that follows the time of day, with the sun moving along each person’s shift. Short celebrations after check-in, check-out and approved leave. Light on battery.'),
-    opt('live', 'Live 3D', c.skyLiveAllowed ? 'The full 3D sky with clouds, a lake and lanterns. Comes with the next app version; until then the app shows Living sky.' : 'Premium add-on: the full 3D sky with clouds, a lake and lanterns. Ask TARAhut support to switch it on.', !c.skyLiveAllowed),
-    msg,
-    h('button', { class: 'btn', type: 'submit' }, 'Save'));
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const btn = e.submitter; btn.disabled = true; msg.className = 'msg'; msg.textContent = '';
-    try {
-      state.company = await api('/company', { method: 'PATCH', body: { skyMode: new FormData(form).get('sky') } });
-      msg.className = 'msg ok'; msg.textContent = 'Saved. Phones pick it up the next time Home opens.';
-    } catch (err) { msg.textContent = err.message; } finally { btn.disabled = false; }
-  });
-  return form;
 }
 
 function brandingCard() {

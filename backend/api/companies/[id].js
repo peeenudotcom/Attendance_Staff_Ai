@@ -1,7 +1,7 @@
 import { db, must } from '../../lib/db.js';
 import { route, body, HttpError } from '../../lib/http.js';
 
-// PATCH /api/companies/:id { name?, logoUrl?, lateAfterMinutes?, active?, brandingEnabled?, skyLiveAllowed? } (platform admin)
+// PATCH /api/companies/:id { name?, logoUrl?, lateAfterMinutes?, active?, brandingEnabled? } (platform admin)
 // `active: false` pauses a company: none of its staff can sign in or use the app.
 export default route({
   async PATCH(req) {
@@ -20,13 +20,6 @@ export default route({
     }
     if (b.active !== undefined) patch.active = !!b.active;
     if (b.brandingEnabled !== undefined) patch.branding_enabled = !!b.brandingEnabled; // company logo + colour (Settings → Branding)
-    if (b.skyLiveAllowed !== undefined) { // the Live 3D sky add-on; switching it off puts a company on 'live' back to 'simple'
-      patch.sky_live_allowed = !!b.skyLiveAllowed;
-      if (!b.skyLiveAllowed) {
-        const org = must(await db().from('organizations').select('sky_mode').eq('id', req.query.id).maybeSingle());
-        if (org?.sky_mode === 'live') patch.sky_mode = 'simple';
-      }
-    }
     if (!Object.keys(patch).length) throw new HttpError(400, 'Nothing to update');
 
     const rows = must(await db().from('organizations').update(patch).eq('id', req.query.id).select('id'));

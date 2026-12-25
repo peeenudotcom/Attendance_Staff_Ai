@@ -40,10 +40,7 @@ Read `CLAUDE.md` first for the full picture. This file is the short "what's happ
   restarts once on change); the selfie button waits for the location; Android shows Google's "Turn on location" popup
   (`enableNetworkProviderAsync`), "Open settings" only when the permission was refused for good. `version` stays 1.0.2
   so it can go out as an instant update; "Auto" on iPhones needs the next store build (`userInterfaceStyle: automatic`).
-- Living sky PR (branch `claude/living-sky`, migration 022): animated sky on Home following the shift, moments for
-  check-in/out and leave, team lanterns, dashboard Settings → Look & feel, Clients "Live 3D" add-on switch, You →
-  Animations. Instant update (no store build). Live 3D itself is step 2 (Skia, next store build).
-- Migrations 001-021 are all applied in Supabase; 022 must be applied when the living sky PR is merged.
+- Migrations 001-021 are all applied in Supabase.
 
 ## Next, in order
 1. Watch the Apple review of iOS 1.0.2 (build 21); answer reviewer messages. When approved: Release This Version, then
@@ -54,9 +51,6 @@ Read `CLAUDE.md` first for the full picture. This file is the short "what's happ
 3. Optional: WhatsApp announcement template `haazri_announcement` (Utility, `Message from {{1}}: {{2}}`), then Vercel env
    `WHATSAPP_ANNOUNCE_TEMPLATE` and redeploy. Until then the WhatsApp box in Announcements is greyed out.
 4. Native-speaker check of Punjabi and Hindi strings (`src/i18n/strings/`), many new ones in this stretch.
-4b. Living sky step 2 (only if companies want it): Live 3D sky with `@shopify/react-native-skia` (port the shader from the
-   25 Dec prototype), festival skins, optional vibration (expo-haptics). Needs a store build; show it only when
-   `company.sky === 'live'` and the phone is fast enough.
 5. Whatever new user feedback the owner sends. Owner's way of working: they send items one by one; Claude explains
    what exists, asks only what's needed, keeps a running list, and builds everything together when told "build".
 

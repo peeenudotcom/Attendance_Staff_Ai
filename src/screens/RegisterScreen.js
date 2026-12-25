@@ -18,9 +18,7 @@ import { useRequestsCount } from '../navigation/AppNavigator';
 import { announcementsAPI, attendanceAPI, companyAPI, holidaysAPI, leaveAPI, reportsAPI } from '../services/api';
 import { scheduleReminders } from '../services/notifications';
 import { normalizeTime } from '../utils/time';
-import { SkyScene, istNowMin, sunProgress, toMin, workWindow } from '../ui/sky';
-import { setCompanySky, useMotion } from '../services/motion';
-import '../i18n/strings/sky';
+import { Pulse } from '../ui/moments';
 
 import { can } from '../utils/rights';
 // The Register tab. "My day": today's check-in card and my month (calendar, totals, a day's times, ask for a
@@ -79,8 +77,6 @@ export default function RegisterScreen({ navigation, route }) {
 
   // ---- My day ----
   const [todayRec, setTodayRec] = useState(null);
-  const [company, setCompany] = useState(null); // for the living sky's shift arc
-  const motion = useMotion();
   const [meSel, setMeSel] = useState(today);
   const [meMonth, setMeMonth] = useState(today.slice(0, 7));
   const [months, setMonths] = useState({}); // 'YYYY-MM' -> month data
@@ -107,7 +103,6 @@ export default function RegisterScreen({ navigation, route }) {
     const [company, leave, hols] = await Promise.all([
       companyAPI.get().catch(() => null), leaveAPI.mine().catch(() => null), holidaysAPI.list().catch(() => null),
     ]);
-    if (company) { setCompany(company); setCompanySky(company.sky); }
     const leaveDates = (leave?.requests || []).filter((r) => r.status === 'approved').flatMap((r) => {
       const out = [];
       for (let d = r.from; d <= r.to; d = addDays(d, 1)) out.push(d);
@@ -274,9 +269,6 @@ export default function RegisterScreen({ navigation, route }) {
             noAttendance={!!user?.noAttendance}
             notice={notice}
             onGotIt={gotIt}
-            company={company}
-            motion={motion}
-            user={user}
           />
         ) : (
           <TeamDay
@@ -291,8 +283,6 @@ export default function RegisterScreen({ navigation, route }) {
             branches={teamBranches}
             branch={teamBranch}
             onBranch={pickBranch}
-            company={company}
-            motion={motion}
           />
         )}
       </Screen>
@@ -359,101 +349,16 @@ function TodayCard({ t, rec, navigation }) {
           <Text style={st.doneText}>{t('register.doneForToday')}</Text>
         </View>
       ) : (
-        <Button
-          title={t(checkedIn ? 'register.checkOut' : 'register.checkIn')}
-          icon={checkedIn ? 'log-out' : 'camera'}
-          variant={checkedIn ? 'primary' : 'success'}
-          style={{ marginTop: 18 }}
-          onPress={() => navigation.navigate('MarkAttendance', { type: checkedIn ? 'check-out' : 'check-in' })}
-        />
-      )}
-    </Card>
-  );
-}
-
-const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
-
-/** Re-renders every minute so the sky keeps up with the time of day. */
-function useNowMin() {
-  const [now, setNow] = useState(istNowMin());
-  useEffect(() => { const id = setInterval(() => setNow(istNowMin()), 60_000); return () => clearInterval(id); }, []);
-  return now;
-}
-
-/**
- * Today's card with the living sky on top (company Settings → Look & feel, and the person's You → Animations).
- * The sun's path is the shift: it rises at check-in, crosses while they work and sets at check-out.
- */
-function SkyTodayCard({ t, rec, navigation, company, motion, name }) {
-  const today = istToday();
-  const now = useNowMin();
-  const h = now / 60;
-  const checkedIn = !!rec?.checkedIn && !rec?.checkedOut;
-  const checkedOut = !!rec?.checkedOut;
-  const win = useMemo(() => workWindow(company), [company]);
-  const state = checkedOut ? 'done' : checkedIn ? 'in' : 'idle';
-  const progress = sunProgress({ now, state, inAt: toMin(rec?.checkIn), win });
-  const overtime = checkedIn ? Math.max(0, (now - win.end) / 40) : 0;
-  const greeting = t(h < 12 ? 'register.goodMorning' : h < 17 ? 'register.goodAfternoon' : 'register.goodEvening');
-  const hello = checkedOut && h >= 16 ? t('sky.greetDone', { name }) : name ? t('sky.greet', { greeting, name }) : greeting;
-  return (
-    <View style={st.skyCard}>
-      <SkyScene height={190} hour={h} win={win} state={state} progress={progress} level={motion} overtime={overtime}>
-        {(ink) => (
-          <View style={st.skyWords} pointerEvents="none">
-            <Text style={[st.skyDate, { color: ink }]}>{fmtDayLong(t, today)}</Text>
-            <Text style={[st.skyHello, { color: ink }]} numberOfLines={2}>{hello}</Text>
-          </View>
-        )}
-      </SkyScene>
-      <View style={{ padding: 16 }}>
-        <View style={[st.todayStatus, { marginTop: 0 }]}>
-          <Icon name={checkedOut ? 'check-circle' : checkedIn ? 'log-in' : 'clock'} size={19} color={checkedOut || checkedIn ? T.green : T.textMuted} />
-          <Text style={st.todayStatusText}>
-            {checkedOut ? t('register.checkedOutAt', { time: rec.checkOut }) : checkedIn ? t('register.checkedInAt', { time: rec.checkIn }) : t('register.notCheckedIn')}
-          </Text>
-        </View>
-        {checkedOut && has(rec.hours) ? <Subtle style={{ marginTop: 4, marginLeft: 32 }}>{t('register.worked', { hours: fmtHours(t, rec.hours) })}</Subtle> : null}
-        {checkedIn && !!rec.location ? <Subtle style={{ marginTop: 4, marginLeft: 32 }}>{rec.location}</Subtle> : null}
-        {checkedOut ? (
-          <View style={st.doneRow}>
-            <Icon name="check" size={19} color={T.green} />
-            <Text style={st.doneText}>{t('register.doneForToday')}</Text>
-          </View>
-        ) : (
+        <Pulse color={checkedIn ? T.navy : T.green} radius={16} style={{ marginTop: 18 }}>
           <Button
             title={t(checkedIn ? 'register.checkOut' : 'register.checkIn')}
             icon={checkedIn ? 'log-out' : 'camera'}
             variant={checkedIn ? 'primary' : 'success'}
-            style={{ marginTop: 16 }}
             onPress={() => navigation.navigate('MarkAttendance', { type: checkedIn ? 'check-out' : 'check-in' })}
           />
-        )}
-      </View>
-    </View>
-  );
-}
-
-/** Team today (admins and managers): a lantern on the lake for each person, lit once they've checked in. */
-function TeamSky({ t, people, company, motion }) {
-  const now = useNowMin();
-  const win = useMemo(() => workWindow(company), [company]);
-  const working = people.filter((p) => !['off', 'leave', 'holiday'].includes(p.status));
-  const lit = working.map((p) => ['present', 'late', 'half'].includes(p.status) || has(p.checkIn));
-  const max = 18; // many staff: each lantern stands for a few people
-  const shown = lit.length <= max ? lit : Array.from({ length: max }, (_, i) => lit[Math.floor((i * lit.length) / max)]);
-  const inCount = lit.filter(Boolean).length;
-  return (
-    <View style={[st.skyCard, { marginBottom: 14 }]}>
-      <SkyScene height={130} hour={now / 60} win={win} state="idle" progress={-0.14} level={motion} lanterns={shown} rounded={20}>
-        {(ink) => (
-          <View style={[st.skyWords, { top: 14 }]} pointerEvents="none">
-            <Text style={[st.skyHello, { color: ink, fontSize: 22 }]}>{inCount} / {working.length}</Text>
-            <Text style={[st.skyDate, { color: ink, textTransform: 'none', letterSpacing: 0, marginTop: 2 }]} numberOfLines={2}>{t('sky.lanterns')}</Text>
-          </View>
-        )}
-      </SkyScene>
-    </View>
+        </Pulse>
+      )}
+    </Card>
   );
 }
 
@@ -494,7 +399,7 @@ function NoticeCard({ t, notice, navigation, onGotIt }) {
   );
 }
 
-function MyDay({ t, navigation, todayRec, month, error, onRetry, selected, onSelect, showList, setShowList, noAttendance, notice, onGotIt, company, motion, user }) {
+function MyDay({ t, navigation, todayRec, month, error, onRetry, selected, onSelect, showList, setShowList, noAttendance, notice, onGotIt }) {
   const totals = month?.totals;
   const days = month?.days || [];
   const sel = days.find((d) => d.date === selected);
@@ -508,7 +413,7 @@ function MyDay({ t, navigation, todayRec, month, error, onRetry, selected, onSel
             <Text style={st.todayStatusText}>{t('register.noAttendanceNote')}</Text>
           </View>
         </Card>
-      ) : motion !== 'off' ? <SkyTodayCard t={t} rec={todayRec} navigation={navigation} company={company} motion={motion} name={firstName(user?.name)} /> : <TodayCard t={t} rec={todayRec} navigation={navigation} />}
+      ) : <TodayCard t={t} rec={todayRec} navigation={navigation} />}
       <Legend t={t} />
 
       {!month && !error && <Loading />}
@@ -646,7 +551,7 @@ function flagsOf(t, p, office) {
   ].filter(Boolean);
 }
 
-function TeamDay({ t, date, data, error, onRetry, reqCount, onRequests, onOpen, branches, branch, onBranch, company, motion }) {
+function TeamDay({ t, date, data, error, onRetry, reqCount, onRequests, onOpen, branches, branch, onBranch }) {
   const today = istToday();
   const isToday = date === today;
   const s = data?.summary;
@@ -674,7 +579,6 @@ function TeamDay({ t, date, data, error, onRetry, reqCount, onRequests, onOpen, 
         </View>
       )}
 
-      {s && isToday && motion !== 'off' && people.length ? <TeamSky t={t} people={people} company={company} motion={motion} /> : null}
       {s && (
         <>
           <StatRow
@@ -892,10 +796,6 @@ function TimeForm({ t, visible, person, date, record, onClose, onSaved }) {
 }
 
 const st = StyleSheet.create({
-  skyCard: { backgroundColor: T.bg, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: T.line, marginBottom: 22, ...T.shadow },
-  skyWords: { position: 'absolute', left: 18, right: 70, top: 18 },
-  skyDate: { fontSize: 11, fontWeight: '700', letterSpacing: 1.4, textTransform: 'uppercase', opacity: 0.85 },
-  skyHello: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4, marginTop: 4, lineHeight: 28 },
   noticeHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   noticeTitle: { fontSize: 13, fontWeight: '800', color: T.navyDeep, textTransform: 'uppercase', letterSpacing: 0.6 },
   noticeText: { fontSize: 16, lineHeight: 22, color: T.text },
