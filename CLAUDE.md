@@ -84,6 +84,11 @@ Hosting and accounts (IDs are not secrets):
   within 30 days. Branding: `organizations.branding_enabled` (Clients page), `brand_color`, logo in the public `logos`
   bucket (`api/branding.js`); the app applies it before screens load (`src/services/brand.js`, `applyBrand` in tokens).
   Android push: `docs/ANDROID_PUSH.md`.
+- Motion (no settings): buttons push in slightly when pressed (`Button` in src/ui), the Check In / Check Out button on
+  Home has a soft pulse ring (`Pulse`), and a card slides up after check-in / check-out (tick, hours count up) and for
+  leave sent (paper plane) and leave approved (marigold petals, once per request, ids in `haazri_celebrated`):
+  `Moment` in `src/ui/moments.js`, words in `src/i18n/strings/moments.js`. Phones with "Reduce motion" skip the moving
+  parts. RN Animated only, so it ships as an instant update. A bigger "living sky" idea was tried and dropped (25 Dec).
 - QR kiosk (Settings → Branches → Kiosk & QR, migration 019, `lib/kiosk.js`): a tablet at the branch opens
   `/kiosk?b=<branch id>`, unlocks with a 6-digit PIN (stored hashed; 10 wrong in a row = 15 min wait; changing the PIN or
   turning it off signs out open kiosks) and shows a QR that changes every 20 s (HMAC of branch + window, accepted for 2 min).

@@ -1,10 +1,19 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { leaveAPI } from '../services/api';
 import { useLang, fmtDay, fmtMonth, monthLong, monthShort } from '../i18n';
 import '../i18n/strings/leave';
+import '../i18n/strings/moments';
+import { Moment } from '../ui/moments';
+
+// Approved leave already celebrated on this phone (ids), so the petals show once per request.
+const CELEBRATED = 'haazri_celebrated';
+const celebrated = {
+  get: async () => { try { const v = Platform.OS === 'web' ? localStorage.getItem(CELEBRATED) : await require('expo-secure-store').getItemAsync(CELEBRATED); return JSON.parse(v || '[]'); } catch { return []; } },
+  add: async (id) => { try { const list = [...(await celebrated.get()), id].slice(-40); const v = JSON.stringify(list); if (Platform.OS === 'web') localStorage.setItem(CELEBRATED, v); else await require('expo-secure-store').setItemAsync(CELEBRATED, v); } catch { /* shows again at worst */ } },
+};
 import {
   Screen, AppHeader, ChoiceRow, ViewToggle, WeekStrip, MonthGrid, Chip, Button, StatRow, ListRow, Field, DateBox, Select,
   SectionTitle, Subtle, Divider, Empty, Loading, Card, Icon, T,
@@ -81,19 +90,26 @@ export function useLeaveForm() {
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState('week');
   const [anchor, setAnchor] = useState(tomorrow); // a date in the week or month shown
+  const [moment, setMoment] = useState(null); // { kind: 'sent' | 'approved', request }: the card that slides up
 
   const load = useCallback(async () => {
     try {
       const own = await leaveAPI.mine();
       setMine(own.requests || []);
       setBalance(own.balance ?? null);
+      // Leave approved in the last 3 days that this phone hasn't celebrated yet: marigold petals, once.
+      if (user?.role !== 'admin') {
+        const seen = await celebrated.get();
+        const fresh = (own.requests || []).find((r) => r.status === 'approved' && r.decidedAt && Date.now() - Date.parse(r.decidedAt) < 3 * 86_400_000 && !seen.includes(r.id));
+        if (fresh) { celebrated.add(fresh.id); setMoment({ kind: 'approved', request: fresh }); }
+      }
     } catch (e) {
       Alert.alert(tRef.current('leave.couldNotLoad'), e.message);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [user?.role]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const refresh = () => { setRefreshing(true); load(); };
 
@@ -126,7 +142,7 @@ export function useLeaveForm() {
       await leaveAPI.ask({ from, to, type, reason: reason.trim() });
       setReason('');
       setPicking('start');
-      Alert.alert(t('leave.sentTitle'), isAdmin ? t('leave.sentAdmin') : t('leave.sentStaff'));
+      setMoment({ kind: 'sent', request: { from, to, type } }); // the paper plane card (was a plain alert)
       load();
     } catch (e) {
       Alert.alert(t('leave.couldNotAsk'), e.message);
@@ -154,7 +170,7 @@ export function useLeaveForm() {
 
   return {
     isAdmin, mine, balance, loading, refreshing, refresh, load, type, setType, from, to, picking, pickDay, focusFrom,
-    focusTo, reason, setReason, busy, submit, cancel, view, toggleView, anchor, move, minDate, periodStart, dots,
+    focusTo, reason, setReason, busy, submit, cancel, view, toggleView, anchor, move, minDate, periodStart, dots, moment, setMoment, isAdmin,
   };
 }
 
@@ -190,9 +206,24 @@ export function MyLeave({ navigation, form }) {
   const { balance, mine, loading, type, setType, from, to, picking, reason, setReason, busy } = form;
   const n = datesBetween(from, to).length;
   const canCancel = (r) => r.status === 'pending' || (r.status === 'approved' && r.from > istToday());
+  const { user } = useAuth();
+  const m = form.moment;
+  const name = String(user?.name || '').trim().split(/\s+/)[0];
 
   return (
     <View>
+      {m ? (
+        <Moment
+          visible
+          kind={m.kind}
+          title={m.kind === 'approved' ? t('moment.approvedTitle') : t(form.isAdmin ? 'moment.sentAdminTitle' : 'moment.sentTitle')}
+          lead={m.kind === 'approved' ? t('moment.approvedLead', { name }) : form.isAdmin ? t('leave.sentAdmin') : t('moment.sentLead')}
+          value={leaveDates(t, m.request)}
+          meta={leaveTypeLong(t, m.request.type)}
+          doneLabel={t('common.done')}
+          onDone={() => form.setMoment(null)}
+        />
+      ) : null}
       {balance?.limited && (
         <Card style={st.balance}>
           <Text style={st.balanceTitle}>{t('leave.balanceTitle', { year: balance.year })}</Text>

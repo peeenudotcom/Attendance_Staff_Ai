@@ -8,6 +8,9 @@ import { distanceM, fmtDistance, outsideOffice } from '../utils/geo';
 import { Screen, AppHeader, Button, Card, Icon, Loading, Subtle, T, istToday } from '../ui';
 import { useLang, fmtDayLong } from '../i18n';
 import '../i18n/strings/mark';
+import '../i18n/strings/moments';
+import { useAuth } from '../context/AuthContext';
+import { Moment } from '../ui/moments';
 
 const { width } = Dimensions.get('window');
 // The camera fills at most ~36% of the screen height, so the selfie button always shows below it.
@@ -40,9 +43,29 @@ function FaceGuide({ hint }) {
   );
 }
 
+/** The card that slides up once attendance is recorded: the tick pops in; on check-out the hours count up. */
+function SuccessMoment({ t, isIn, result, name, address, onDone }) {
+  const kind = isIn ? (result.late ? 'late' : 'in') : 'out';
+  const evening = new Date(Date.now() + 330 * 60_000).getUTCHours() >= 16;
+  return (
+    <Moment
+      visible
+      kind={kind}
+      title={t(`moment.${kind}Title`)}
+      lead={kind === 'late' ? t('moment.lateLead') : kind === 'in' ? t('moment.inLead', { name }) : t(evening ? 'moment.outLead' : 'moment.outLeadDay', { name })}
+      value={isIn ? result.time : null}
+      countMinutes={!isIn && result.worked != null ? result.worked : null}
+      meta={isIn ? address : t('moment.checkedOutAt', { time: result.time })}
+      doneLabel={t('common.done')}
+      onDone={onDone}
+    />
+  );
+}
+
 export default function MarkAttendanceScreen({ route, navigation }) {
   const { t } = useLang();
   const { type } = route.params;
+  const { user } = useAuth();
   const isIn = type === 'check-in';
   const cameraRef = useRef(null);
   const [permission, requestPermission] = useCameraPermissions();
@@ -146,8 +169,8 @@ export default function MarkAttendanceScreen({ route, navigation }) {
       ...(isIn && qr ? { qr } : {}),
     };
     try {
-      isIn ? await attendanceAPI.checkIn(data) : await attendanceAPI.checkOut(data);
-      setResult({ ok: true, time: hhmm(new Date()) });
+      const res = isIn ? await attendanceAPI.checkIn(data) : await attendanceAPI.checkOut(data);
+      setResult({ ok: true, time: hhmm(new Date()), late: res?.attendance?.status === 'late', worked: res?.attendance?.workedMinutes ?? null });
     } catch (e) {
       // fetch fails with a TypeError when there is no connection; a captive Wi-Fi page returns HTML, not our JSON.
       const network = e instanceof TypeError || /network|non-JSON|timed? ?out|failed to fetch/i.test(e.message || '');
@@ -295,6 +318,7 @@ export default function MarkAttendanceScreen({ route, navigation }) {
               <Text style={s.bigTime}>{result.time}</Text>
               <Text style={s.cardText}>{t(isIn ? 'mark.okIn' : 'mark.okOut', { time: result.time })}</Text>
               <Button title={t('common.done')} variant="success" onPress={() => navigation.goBack()} style={{ marginTop: 16 }} />
+              <SuccessMoment t={t} isIn={isIn} result={result} name={String(user?.name || '').trim().split(/\s+/)[0]} address={address} onDone={() => navigation.goBack()} />
             </Card>
           ) : (
             <Card tone="red">

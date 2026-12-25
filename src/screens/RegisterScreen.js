@@ -18,6 +18,7 @@ import { useRequestsCount } from '../navigation/AppNavigator';
 import { announcementsAPI, attendanceAPI, companyAPI, holidaysAPI, leaveAPI, reportsAPI } from '../services/api';
 import { scheduleReminders } from '../services/notifications';
 import { normalizeTime } from '../utils/time';
+import { Pulse } from '../ui/moments';
 
 import { can } from '../utils/rights';
 // The Register tab. "My day": today's check-in card and my month (calendar, totals, a day's times, ask for a
@@ -348,13 +349,14 @@ function TodayCard({ t, rec, navigation }) {
           <Text style={st.doneText}>{t('register.doneForToday')}</Text>
         </View>
       ) : (
-        <Button
-          title={t(checkedIn ? 'register.checkOut' : 'register.checkIn')}
-          icon={checkedIn ? 'log-out' : 'camera'}
-          variant={checkedIn ? 'primary' : 'success'}
-          style={{ marginTop: 18 }}
-          onPress={() => navigation.navigate('MarkAttendance', { type: checkedIn ? 'check-out' : 'check-in' })}
-        />
+        <Pulse color={checkedIn ? T.navy : T.green} radius={16} style={{ marginTop: 18 }}>
+          <Button
+            title={t(checkedIn ? 'register.checkOut' : 'register.checkIn')}
+            icon={checkedIn ? 'log-out' : 'camera'}
+            variant={checkedIn ? 'primary' : 'success'}
+            onPress={() => navigation.navigate('MarkAttendance', { type: checkedIn ? 'check-out' : 'check-in' })}
+          />
+        </Pulse>
       )}
     </Card>
   );
