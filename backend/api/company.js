@@ -6,6 +6,7 @@ import { shiftView } from '../lib/shifts.js';
 import { kioskView } from '../lib/kiosk.js';
 import { brandColor, brandView } from '../lib/branding.js';
 import { announceEnabled } from '../lib/whatsapp.js';
+import { assertPinNearStaff, pinCheck, recentSpots } from '../lib/office-check.js';
 
 const view = (o) => ({
   id: o.id, name: o.name, logoUrl: o.logo_url, lateAfterMinutes: o.late_after_minutes, weeklyOff: o.weekly_off, office: officeOf(o),
@@ -25,8 +26,11 @@ const view = (o) => ({
 export default route({
   // GET /api/company (Bearer) -> the signed-in user's company; `lockApplies` says whether their check-in
   // must be at the office (so the app can warn before the selfie), and `myShift` their shift (null = company late time).
-  GET: (req, { staff }) => ({
+  // `?officeCheck=1` (admins, dashboard): how far the location lock pin is from where staff check in.
+  GET: async (req, { staff }) => ({
     ...view(staff.org),
+    ...(req.query?.officeCheck && staff.role === 'admin' && officeOf(staff.org)
+      ? { officeCheck: pinCheck(await recentSpots(staff.org_id), officeOf(staff.org)) } : {}),
     lockApplies: !!officeFor(staff) && !staff.location_free,
     myShift: staff.shift ? shiftView(staff.shift) : null, // for the app's check-in / check-out reminders
     // their branch, and whether check-in there is by scanning the branch kiosk (kiosk.on: the app offers the scan,
@@ -35,7 +39,8 @@ export default route({
   }),
 
   // PATCH /api/company { name?, lateAfterMinutes?, weeklyOff? (0 = Sunday … 6, or null),
-  //   office? ({ lat, lng, radiusM } to turn location lock on, null to turn it off),
+  //   office? ({ lat, lng, radiusM } to turn location lock on, null to turn it off; a pin over 50 km from where staff
+  //   check in is refused with 409 code 'far_pin' unless confirmFar: true),
   //   lateCutEvery? (every N late marks cut half a day's pay, 2-10, or null for no cut),
   //   halfDayMinutes? (fewer worked minutes = half day, 60-720, or null for no half days),
   //   overtimeRate? (1-3 × the hourly rate, or null for no overtime pay), overtimeAfterMinutes? (normal day for people
@@ -100,6 +105,7 @@ export default route({
         const r = Number(b.office.radiusM);
         if (lat == null || lng == null || (lat === 0 && lng === 0)) throw new HttpError(400, 'Enter a valid office location');
         if (!Number.isInteger(r) || r < 25 || r > 5000) throw new HttpError(400, 'Distance must be between 25 m and 5 km');
+        await assertPinNearStaff(staff.org_id, { lat, lng }, { confirmed: !!b.confirmFar }); // a wrong pin would block everyone
         Object.assign(patch, { office_lat: lat, office_lng: lng, office_radius_m: r });
       }
     }

@@ -95,7 +95,9 @@ Hosting and accounts (IDs are not secrets):
   Staff scan it in the app at check-in (needs a build with the scan step, 1.0.2+); a valid scan skips the location lock and
   marks the record `check_in_qr` (Today shows "QR scan"). "QR required" refuses check-in without a scan (403, code 'qr');
   review accounts are never refused. Kiosk tokens start with `k.` and can never be used as a staff sign-in.
-- Check-in: selfie + location (optional location lock per company). Leave requests, attendance correction requests,
+- Check-in: selfie + location (optional location lock per company; a lock pin more than 50 km from where staff checked
+  in over the last 30 days is refused with 409 `far_pin` unless `confirmFar`, and Settings → Location lock shows how far
+  the pin is from recent check-ins: `lib/office-check.js`). Leave requests, attendance correction requests,
   holidays, shifts, salary from attendance, pay adjustments (advance/bonus/deduction/addition), month close with
   snapshot, account deletion (switch off now, erase after 30 days by cron `/api/cron/erase-accounts`).
 - Vercel env vars (values are secret, never print them): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, AUTH_TOKEN_SECRET,

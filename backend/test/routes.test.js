@@ -21,6 +21,7 @@ class Q {
   in(k, vs) { this.filters.push((r) => vs.includes(r[k])); return this; }
   like(k, pat) { const re = new RegExp(`^${pat.split('%').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`); this.filters.push((r) => re.test(String(r[k] ?? ''))); return this; }
   is(k, v) { this.filters.push((r) => (r[k] ?? null) === v); return this; }
+  limit() { return this; }
   order(k, o = {}) { this.sort = [k, o.ascending !== false]; return this; }
   insert(row) { this.op = 'insert'; this.row = row; return this; }
   update(p) { this.op = 'update'; this.patch = p; return this; }
@@ -1680,4 +1681,31 @@ test('feedback batch: no attendance, in-person code, my details, phone change, O
   const { textOn } = await import(`${B}/lib/branding.js`);
   assert.equal(textOn('#FFE066'), '#1F1B16'); // dark text on light yellow
   delete process.env.WHATSAPP_TOKEN; delete process.env.WHATSAPP_PHONE_ID; delete process.env.WHATSAPP_TEMPLATE;
+});
+
+test('location lock: a pin far from where staff check in needs confirming', async () => {
+  const { issueToken } = await import(`${B}/lib/auth.js`);
+  tables.organizations.push({ id: 'pin', name: 'Pin Co', late_after_minutes: 555, active: true });
+  tables.staff.push({ id: 'pinA', created_at: '2026-01-01T00:00:00Z', org_id: 'pin', name: 'Pin Owner', phone: '9777700001', role: 'admin', active: true });
+  tables.staff.push({ id: 'pinS', created_at: '2026-01-01T00:00:00Z', org_id: 'pin', name: 'Pin Staff', phone: '9777700002', role: 'staff', active: true });
+  const today = new Date().toISOString().slice(0, 10);
+  for (let i = 0; i < 4; i++) {
+    tables.attendance.push({ id: `pinR${i}`, staff_id: 'pinS', date: today.slice(0, 8) + String(Math.max(1, Number(today.slice(8)) - i)).padStart(2, '0'), check_in_at: new Date().toISOString(),
+      check_in_lat: 30.5815 + i * 0.0001, check_in_lng: 74.8216, check_in_address: 'Railway Road, Kot Kapura' });
+  }
+  const owner = issueToken('pinA');
+  // a pin in California (what a browser without a real location often reports)
+  let r = await call('company', { method: 'PATCH', token: owner, body: { office: { lat: 37.39, lng: -122.08, radiusM: 200 } } });
+  assert.equal(r.status, 409); assert.equal(r.json.code, 'far_pin'); assert.match(r.json.message, /Kot Kapura/);
+  assert.equal(tables.organizations.find((o) => o.id === 'pin').office_lat ?? null, null); // nothing saved
+  r = await call('company', { method: 'PATCH', token: owner, body: { office: { lat: 37.39, lng: -122.08, radiusM: 200 }, confirmFar: true } });
+  assert.equal(r.status, 200); // the admin insisted
+  r = await call('company', { token: owner, query: { officeCheck: '1' } });
+  assert.equal(r.json.officeCheck.far, true); assert.ok(r.json.officeCheck.distanceM > 10_000_000);
+  // the right pin saves straight away
+  r = await call('company', { method: 'PATCH', token: owner, body: { office: { lat: 30.581525, lng: 74.82158, radiusM: 200 } } });
+  assert.equal(r.status, 200);
+  r = await call('company', { token: owner, query: { officeCheck: '1' } });
+  assert.equal(r.json.officeCheck.far, false); assert.ok(r.json.officeCheck.distanceM < 100);
+  assert.equal((await call('company', { token: issueToken('pinS'), query: { officeCheck: '1' } })).json.officeCheck, undefined); // admins only
 });
